@@ -56,7 +56,7 @@ interface ExamSessionState {
   penWidth: StrokeWidthPreset;
   eraserWidth: StrokeWidthPreset;
   storageError: string | null;
-  startExam: () => void;
+  startExam: (templateId?: string) => void;
   startGrading: () => void;
   completeGrading: (resultId: string) => void;
   selectQuestion: (questionId: string) => void;
@@ -295,7 +295,18 @@ export const useExamSessionStore = create<ExamSessionState>()(
       penWidth: 'medium',
       eraserWidth: 'medium',
       storageError: null,
-      startExam: () => set({ phase: 'exam', lastCompletedResultId: null }),
+      startExam: (templateId) =>
+        set((state) => {
+          const template = resolveActiveTemplate(templateId ?? state.templateId);
+          return {
+            phase: 'exam',
+            templateId: template.id,
+            currentQuestionId: getFirstQuestionId(template),
+            lastCompletedResultId: null,
+            historiesByQuestion: {},
+            gradesByQuestion: {},
+          };
+        }),
       startGrading: () => set({ phase: 'grading' }),
       completeGrading: (resultId) =>
         set({

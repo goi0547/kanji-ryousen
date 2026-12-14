@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { KANKEN_LEVEL_1_TEMPLATE_ID } from '@/repositories/builtInTemplates';
+import {
+  KANKEN_LEVEL_1_TEMPLATE_ID,
+  KANKEN_PRE_1_TEMPLATE_ID,
+} from '@/repositories/builtInTemplates';
 import type { Stroke } from '@/types/handwriting';
 import {
   ACTIVE_EXAM_STORAGE_KEY,
@@ -42,10 +45,16 @@ describe('useExamSessionStore', () => {
   it('startExam・startGradingでphaseが遷移しlocalStorageへ永続化される', () => {
     const store = useExamSessionStore.getState();
 
-    store.startExam();
+    store.startExam(KANKEN_PRE_1_TEMPLATE_ID);
     expect(useExamSessionStore.getState().phase).toBe('exam');
+    expect(useExamSessionStore.getState().templateId).toBe(
+      KANKEN_PRE_1_TEMPLATE_ID,
+    );
     expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).toContain(
       '"phase":"exam"',
+    );
+    expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).toContain(
+      `"templateId":"${KANKEN_PRE_1_TEMPLATE_ID}"`,
     );
 
     store.startGrading();

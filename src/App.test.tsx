@@ -40,14 +40,28 @@ describe('App', () => {
     expect(screen.getByText(/非公式の学習補助ツールです/)).toBeInTheDocument();
   });
 
-  it('「試験を解く」ボタンを押すと手書きキャンバス・操作ボタン・設問一覧のある試験画面へ遷移する', () => {
+  it('「試験を解く」押下で設定ウィンドウを表示し、テンプレートを選んで試験画面へ遷移する', () => {
     const { container } = render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: '試験を解く' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('試験の設定');
 
+    // キャンセルするとトップ画面に戻る
+    fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '試験を解く' })).toBeInTheDocument();
+
+    // 準一級を選択して試験を開始
+    fireEvent.click(screen.getByRole('button', { name: '試験を解く' }));
+    fireEvent.click(screen.getByRole('radio', { name: /準一級/ }));
+    fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '試験を解く' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('手書き解答キャンバス')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: '設問一覧' })).toBeInTheDocument();
+    expect(screen.getByText('準一級')).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: '設問一覧' });
+    expect(within(nav).getByRole('button', { name: '（十） 問2 ア' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'ペン' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '消しゴム' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '一画戻す' })).toBeInTheDocument();
@@ -62,6 +76,7 @@ describe('App', () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: '試験を解く' }));
+    fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
     fireEvent.click(screen.getByRole('button', { name: '採点する' }));
 
     const dialog = screen.getByRole('dialog');
@@ -147,6 +162,7 @@ describe('App', () => {
 
     // 試験開始→1画書いて採点画面へ
     fireEvent.click(screen.getByRole('button', { name: '試験を解く' }));
+    fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
     act(() => {
       useExamSessionStore.getState().addStroke({
         id: 'stroke-disposable',
@@ -196,8 +212,25 @@ describe('App', () => {
     expect(useExamHistoryStore.getState().records).toHaveLength(1);
     expect(useExamHistoryStore.getState().records[0]?.totalEarned).toBe(3);
 
-    // 「トップへ戻る」で手書き座標を破棄してトップ画面へ戻る
+    // 「トップへ戻る」押下 → 手書きデータ破棄の注意文付き確認ダイアログを表示
     fireEvent.click(screen.getByRole('button', { name: 'トップへ戻る' }));
+    const returnDialog = screen.getByRole('dialog');
+    expect(returnDialog).toHaveTextContent('トップ画面へ戻りますか？');
+    expect(returnDialog).toHaveTextContent('手書きデータは破棄されます');
+
+    // 「いいえ」→ 結果画面に留まり手書きデータも保持されたまま
+    fireEvent.click(screen.getByRole('button', { name: 'いいえ' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '合計得点' })).toBeInTheDocument();
+    expect(
+      useExamSessionStore.getState().historiesByQuestion['sec-1-main-q1']
+        ?.strokes,
+    ).toHaveLength(1);
+
+    // 再度「トップへ戻る」→「はい」で手書き座標を破棄してトップ画面へ戻る
+    fireEvent.click(screen.getByRole('button', { name: 'トップへ戻る' }));
+    fireEvent.click(screen.getByRole('button', { name: 'はい' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '試験を解く' })).toBeInTheDocument();
     expect(useExamSessionStore.getState().historiesByQuestion).toEqual({});
     expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).not.toContain(

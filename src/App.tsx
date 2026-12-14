@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ExamScreen } from '@/components/ExamScreen';
+import { ExamSetupDialog } from '@/components/ExamSetupDialog';
 import { ResultScreen } from '@/components/ResultScreen';
 import { TopScreen } from '@/components/TopScreen';
 import { useExamHistoryStore } from '@/stores/examHistoryStore';
@@ -15,7 +16,12 @@ import {
   countUngradedQuestions,
 } from '@/utils/examResult';
 
-type ActiveDialog = 'finish-exam' | 'finalize-grading' | null;
+type ActiveDialog =
+  | 'setup-exam'
+  | 'finish-exam'
+  | 'finalize-grading'
+  | 'return-top'
+  | null;
 
 export default function App() {
   const phase = useExamSessionStore((state) => state.phase);
@@ -142,12 +148,12 @@ export default function App() {
             record={latestResultRecord}
             strokesByQuestion={strokesByQuestionForSheet}
             storageError={historyStorageError}
-            onReturnTop={() => resetSession()}
+            onReturnTop={() => setActiveDialog('return-top')}
           />
         ) : phase === 'exam' || phase === 'grading' ? (
           <ExamScreen mode={phase === 'grading' ? 'grading' : 'solving'} />
         ) : (
-          <TopScreen onStartExam={startExam} />
+          <TopScreen onStartExam={() => setActiveDialog('setup-exam')} />
         )}
       </main>
 
@@ -161,6 +167,16 @@ export default function App() {
       >
         本ツールは個人開発による非公式の学習補助ツールです。日本漢字能力検定協会とは一切関係ありません。
       </footer>
+
+      <ExamSetupDialog
+        open={activeDialog === 'setup-exam'}
+        defaultTemplateId={templateId}
+        onStart={(selectedTemplateId) => {
+          setActiveDialog(null);
+          startExam(selectedTemplateId);
+        }}
+        onCancel={() => setActiveDialog(null)}
+      />
 
       <ConfirmDialog
         open={activeDialog === 'finish-exam'}
@@ -177,6 +193,17 @@ export default function App() {
         message="採点を確定して結果を表示しますか？"
         description={finalizeNotice}
         onConfirm={handleConfirmFinalizeGrading}
+        onCancel={() => setActiveDialog(null)}
+      />
+
+      <ConfirmDialog
+        open={activeDialog === 'return-top'}
+        message="トップ画面へ戻りますか？"
+        description="トップへ戻ると今回の手書きデータは破棄されます（結果シートPNGの保存・印刷が必要な場合は戻る前に行ってください）。採点結果のスコアと正誤は履歴として保存されます。"
+        onConfirm={() => {
+          setActiveDialog(null);
+          resetSession();
+        }}
         onCancel={() => setActiveDialog(null)}
       />
     </div>
