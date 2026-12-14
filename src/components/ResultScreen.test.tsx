@@ -1,10 +1,15 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KANKEN_LEVEL_1_TEMPLATE } from '@/repositories/builtInTemplates';
 import { buildExamResultRecord } from '@/utils/examResult';
+import * as imageExport from '@/utils/imageExport';
+import * as resultSheetCanvas from '@/utils/resultSheetCanvas';
 import { ResultScreen } from './ResultScreen';
 
 describe('ResultScreen', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it('合計点・得点率・各大問および小問の点数を表示し、トップへ戻れる', () => {
     const onReturnTop = vi.fn();
     const record = buildExamResultRecord(
@@ -80,5 +85,82 @@ describe('ResultScreen', () => {
     rerender(<ResultScreen record={noPassScoreRecord} onReturnTop={vi.fn()} />);
     expect(totalSection).not.toHaveTextContent('合格');
     expect(totalSection).not.toHaveTextContent('不合格');
+  });
+
+  it('結果シートのPNG保存・プレビュー表示・対応環境での共有ボタンが動作する', async () => {
+    const fakeBlob = new Blob(['fake-png'], { type: 'image/png' });
+    const generateSpy = vi
+      .spyOn(resultSheetCanvas, 'generateExamSheetPng')
+      .mockResolvedValue({
+        blob: fakeBlob,
+        fileName: '漢字撩戦_一級_20261214_1645.png',
+      });
+    const downloadSpy = vi
+      .spyOn(imageExport, 'downloadPngBlob')
+      .mockImplementation(() => {});
+    vi.spyOn(imageExport, 'canSharePngFile').mockReturnValue(true);
+    const shareSpy = vi
+      .spyOn(imageExport, 'sharePngBlob')
+      .mockResolvedValue('shared');
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview-url');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    const record = buildExamResultRecord(
+      KANKEN_LEVEL_1_TEMPLATE,
+      { 'sec-1-main-q1': 'correct' },
+      '2026-12-14T07:45:00.000Z',
+      'res-export-1',
+    );
+
+    render(
+      <ResultScreen
+        record={record}
+        strokesByQuestion={{
+          'sec-1-main-q1': [
+            {
+              id: 'stroke-1',
+              tool: 'pen',
+              widthPreset: 'medium',
+              points: [{ x: 0.5, y: 0.5, pressure: 0.5 }],
+            },
+          ],
+        }}
+        onReturnTop={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '結果シートをPNG保存' }));
+
+    await waitFor(() => {
+      expect(screen.getByAltText('結果シートプレビュー')).toHaveAttribute(
+        'src',
+        'blob:preview-url',
+      );
+    });
+
+    expect(generateSpy).toHaveBeenCalledTimes(1);
+    expect(downloadSpy).toHaveBeenCalledWith(
+      fakeBlob,
+      '漢字撩戦_一級_20261214_1645.png',
+    );
+
+    const shareButton = screen.getByRole('button', { name: '画像を共有' });
+    fireEvent.click(shareButton);
+    await waitFor(() => {
+      expect(shareSpy).toHaveBeenCalledTimes(1);
+    });
+
+    const printSpy = vi
+      .spyOn(imageExport, 'printPngBlob')
+      .mockResolvedValue(undefined);
+    fireEvent.click(screen.getByRole('button', { name: '印刷する' }));
+    await waitFor(() => {
+      expect(printSpy).toHaveBeenCalledWith(
+        fakeBlob,
+        '漢字撩戦 一級 採点結果シート',
+      );
+    });
+    // すでに生成済みのPNGを流用するため再生成は走らない
+    expect(generateSpy).toHaveBeenCalledTimes(1);
   });
 });

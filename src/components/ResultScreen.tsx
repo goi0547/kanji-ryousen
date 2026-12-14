@@ -1,4 +1,8 @@
+import { ResultSheetPanel } from '@/components/ResultSheetPanel';
+import { resolveActiveTemplate } from '@/stores/examSessionStore';
 import type { ExamResultRecord } from '@/types/examResult';
+import type { ExamTemplate } from '@/types/examTemplate';
+import type { Stroke } from '@/types/handwriting';
 import { cn } from '@/utils/cn';
 import {
   calculateScorePercentage,
@@ -9,15 +13,23 @@ import { formatScoreFraction } from '@/utils/scoring';
 
 interface ResultScreenProps {
   record: ExamResultRecord;
+  template?: ExamTemplate;
+  strokesByQuestion?: Readonly<Record<string, readonly Stroke[]>>;
   storageError?: string | null;
   onReturnTop: () => void;
 }
 
+const EMPTY_STROKES_MAP: Readonly<Record<string, readonly Stroke[]>> =
+  Object.freeze({});
+
 export function ResultScreen({
   record,
+  template,
+  strokesByQuestion = EMPTY_STROKES_MAP,
   storageError,
   onReturnTop,
 }: ResultScreenProps) {
+  const resolvedTemplate = template ?? resolveActiveTemplate(record.templateId);
   const percentage = calculateScorePercentage(
     record.totalEarned,
     record.totalMax,
@@ -175,6 +187,12 @@ export function ResultScreen({
           })}
         </ul>
       </section>
+
+      <ResultSheetPanel
+        template={resolvedTemplate}
+        record={record}
+        strokesByQuestion={strokesByQuestion}
+      />
 
       {storageError && (
         <p role="alert" className="text-center text-xs text-destructive">

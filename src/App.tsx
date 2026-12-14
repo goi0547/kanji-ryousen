@@ -8,6 +8,7 @@ import {
   resolveActiveTemplate,
   useExamSessionStore,
 } from '@/stores/examSessionStore';
+import type { Stroke } from '@/types/handwriting';
 import { cn } from '@/utils/cn';
 import {
   buildExamResultRecord,
@@ -19,6 +20,9 @@ type ActiveDialog = 'finish-exam' | 'finalize-grading' | null;
 export default function App() {
   const phase = useExamSessionStore((state) => state.phase);
   const templateId = useExamSessionStore((state) => state.templateId);
+  const historiesByQuestion = useExamSessionStore(
+    (state) => state.historiesByQuestion,
+  );
   const gradesByQuestion = useExamSessionStore(
     (state) => state.gradesByQuestion,
   );
@@ -44,6 +48,19 @@ export default function App() {
 
   const isCompactLayout = phase === 'exam' || phase === 'grading';
   const showResultScreen = phase === 'result' && latestResultRecord !== undefined;
+
+  const strokesByQuestionForSheet = useMemo(() => {
+    if (!showResultScreen) {
+      return undefined;
+    }
+    const map: Record<string, readonly Stroke[]> = {};
+    for (const [questionId, history] of Object.entries(historiesByQuestion)) {
+      if (history.strokes.length > 0) {
+        map[questionId] = history.strokes;
+      }
+    }
+    return map;
+  }, [showResultScreen, historiesByQuestion]);
 
   const finalizeNotice = useMemo(() => {
     if (activeDialog !== 'finalize-grading') {
@@ -123,6 +140,7 @@ export default function App() {
         {showResultScreen ? (
           <ResultScreen
             record={latestResultRecord}
+            strokesByQuestion={strokesByQuestionForSheet}
             storageError={historyStorageError}
             onReturnTop={() => resetSession()}
           />
