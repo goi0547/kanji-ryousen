@@ -54,6 +54,25 @@ describe('ResultScreen', () => {
       majorSection.querySelector('[data-result-subsection="sec-9-2"]'),
     ).toHaveTextContent('問21/10');
 
+    // 各設問の正誤（○ / × / 未採点 -）が横並びチップで表示されること
+    const q1Chip = majorSection.querySelector('[data-question-id="sec-1-main-q1"]');
+    expect(q1Chip).toHaveAttribute('data-question-grade', 'correct');
+    expect(q1Chip).toHaveTextContent('1○');
+
+    const q2Chip = majorSection.querySelector('[data-question-id="sec-1-main-q2"]');
+    expect(q2Chip).toHaveAttribute('data-question-grade', 'incorrect');
+    expect(q2Chip).toHaveTextContent('2×');
+
+    const q3Chip = majorSection.querySelector('[data-question-id="sec-1-main-q3"]');
+    expect(q3Chip).toHaveAttribute('data-question-grade', 'ungraded');
+    expect(q3Chip).toHaveTextContent('3-');
+
+    const q9KatakanaChip = majorSection.querySelector(
+      '[data-question-id="sec-9-2-q1"]',
+    );
+    expect(q9KatakanaChip).toHaveAttribute('data-question-grade', 'correct');
+    expect(q9KatakanaChip).toHaveTextContent('ア○');
+
     fireEvent.click(screen.getByRole('button', { name: 'トップへ戻る' }));
     expect(onReturnTop).toHaveBeenCalledTimes(1);
   });
