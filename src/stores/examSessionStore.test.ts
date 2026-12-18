@@ -45,16 +45,27 @@ describe('useExamSessionStore', () => {
   it('startExam・startGradingでphaseが遷移しlocalStorageへ永続化される', () => {
     const store = useExamSessionStore.getState();
 
-    store.startExam(KANKEN_PRE_1_TEMPLATE_ID);
+    store.startExam(KANKEN_PRE_1_TEMPLATE_ID, {
+      examFormat: 'official',
+      examName: 'R5-3本試験',
+    });
     expect(useExamSessionStore.getState().phase).toBe('exam');
     expect(useExamSessionStore.getState().templateId).toBe(
       KANKEN_PRE_1_TEMPLATE_ID,
     );
+    expect(useExamSessionStore.getState().examFormat).toBe('official');
+    expect(useExamSessionStore.getState().examName).toBe('R5-3本試験');
     expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).toContain(
       '"phase":"exam"',
     );
     expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).toContain(
       `"templateId":"${KANKEN_PRE_1_TEMPLATE_ID}"`,
+    );
+    expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).toContain(
+      '"examFormat":"official"',
+    );
+    expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).toContain(
+      '"examName":"R5-3本試験"',
     );
 
     store.startGrading();
@@ -175,6 +186,8 @@ describe('useExamSessionStore', () => {
     const v2Restored = extractPersistedSession({
       phase: 'grading',
       templateId: KANKEN_LEVEL_1_TEMPLATE_ID,
+      examFormat: 'mock',
+      examName: '予想模試1',
       currentQuestionId: 'sec-9-2-q10',
       strokesByQuestion: {
         'sec-9-2-q10': [makeStroke('k10')],
@@ -182,6 +195,8 @@ describe('useExamSessionStore', () => {
       },
     });
     expect(v2Restored.phase).toBe('grading');
+    expect(v2Restored.examFormat).toBe('mock');
+    expect(v2Restored.examName).toBe('予想模試1');
     expect(v2Restored.currentQuestionId).toBe('sec-9-2-q10');
     expect(
       v2Restored.historiesByQuestion['sec-9-2-q10']?.strokes,

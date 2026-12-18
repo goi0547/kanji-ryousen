@@ -124,6 +124,14 @@ export function ResultScreen({
           <span className="border border-border px-2 py-0.5 text-foreground">
             {record.templateName}
           </span>
+          {record.examName && (
+            <span
+              data-result-exam-name
+              className="font-bold tracking-wider text-foreground"
+            >
+              {record.examName}
+            </span>
+          )}
           <span>採点結果</span>
           <span className="tabular-nums">
             {formatCompletedAt(record.completedAt)}

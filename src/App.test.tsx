@@ -51,15 +51,18 @@ describe('App', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '試験を解く' })).toBeInTheDocument();
 
-    // 準一級を選択して試験を開始
+    // 準一級・R5-3本試験を選択して試験を開始
     fireEvent.click(screen.getByRole('button', { name: '試験を解く' }));
     fireEvent.click(screen.getByRole('radio', { name: /準一級/ }));
+    fireEvent.change(screen.getByLabelText('年度'), { target: { value: 'R5' } });
+    fireEvent.change(screen.getByLabelText('回'), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '試験を解く' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('手書き解答キャンバス')).toBeInTheDocument();
     expect(screen.getByText('準一級')).toBeInTheDocument();
+    expect(screen.getByText('R5-3本試験')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: '設問一覧' });
     expect(within(nav).getByRole('button', { name: '（十） 問2 ア' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'ペン' })).toBeInTheDocument();
@@ -160,9 +163,17 @@ describe('App', () => {
   it('採点画面で「採点を確定」から確認ダイアログを経て結果画面へ遷移し、結果画面では手書き座標を保持したままトップ復帰時に破棄する', () => {
     render(<App />);
 
-    // 試験開始→1画書いて採点画面へ
+    // 試験開始（模試＋自由入力名＋回）→1画書いて採点画面へ
     fireEvent.click(screen.getByRole('button', { name: '試験を解く' }));
+    fireEvent.click(screen.getByRole('radio', { name: '模試' }));
+    fireEvent.change(screen.getByLabelText('試験名'), {
+      target: { value: '予想模試' },
+    });
+    fireEvent.change(screen.getByLabelText('回（任意）'), {
+      target: { value: '2' },
+    });
     fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
+    expect(screen.getByText('第2回予想模試')).toBeInTheDocument();
     act(() => {
       useExamSessionStore.getState().addStroke({
         id: 'stroke-disposable',
@@ -173,6 +184,7 @@ describe('App', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: '採点する' }));
     fireEvent.click(screen.getByRole('button', { name: 'はい' }));
+    expect(screen.getByText('第2回予想模試')).toBeInTheDocument();
 
     // （一）1（1点）と（四）問1 1（2点）を正解にする
     fireEvent.click(screen.getByRole('button', { name: '正解（○）' }));
@@ -197,6 +209,9 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'はい' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '合計得点' })).toHaveTextContent(
+      '第2回予想模試',
+    );
     expect(screen.getByRole('region', { name: '合計得点' })).toHaveTextContent(
       '3/200点',
     );

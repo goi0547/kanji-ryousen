@@ -69,6 +69,7 @@ describe('resultSheetCanvas', () => {
       },
       '2026-12-14T07:45:00.000Z',
       'res-sheet-1',
+      { examFormat: 'official', examName: 'R5-3本試験' },
     );
 
     renderExamSheetToCanvas(canvas, {
@@ -106,9 +107,10 @@ describe('resultSheetCanvas', () => {
     expect(scratchCtx.clearRect).toHaveBeenCalledTimes(1);
     expect(mainCtx.drawImage).toHaveBeenCalledTimes(1);
 
-    // タイトル・免責表記・正誤記号が描画されていること
+    // タイトル・試験名・免責表記・正誤記号が描画されていること
     const drawnTexts = mainCtx.fillText.mock.calls.map((call) => String(call[0]));
     expect(drawnTexts).toContain('漢字撩戦');
+    expect(drawnTexts).toContain('R5-3本試験');
     expect(drawnTexts).toContain('○');
     expect(drawnTexts).toContain('×');
     expect(
@@ -131,11 +133,18 @@ describe('resultSheetCanvas', () => {
     expect(drawnTexts).not.toContain('×');
   });
 
-  it('テンプレート名と日時からPNGファイル名を生成する', () => {
+  it('テンプレート名・試験名・日時からPNGファイル名を生成する', () => {
     const fileName = createResultSheetFileName(
       '一級',
       '2026-12-14T07:45:00.000Z',
     );
     expect(fileName).toMatch(/^漢字撩戦_一級_\d{8}_\d{4}\.png$/);
+
+    const namedFileName = createResultSheetFileName(
+      '一級',
+      '2026-12-14T07:45:00.000Z',
+      'R5-3本試験',
+    );
+    expect(namedFileName).toMatch(/^漢字撩戦_一級_R5-3本試験_\d{8}_\d{4}\.png$/);
   });
 });

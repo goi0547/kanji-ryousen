@@ -85,16 +85,17 @@ export function ResultSheetPanel({
     await ensureGeneratedSheet();
   };
 
+  const sheetTitlePrefix = record.examName
+    ? `漢字撩戦 ${record.templateName} ${record.examName}`
+    : `漢字撩戦 ${record.templateName}`;
+
   const handlePrint = async () => {
     const sheet = await ensureGeneratedSheet();
     if (!sheet) {
       return;
     }
     try {
-      await printPngBlob(
-        sheet.blob,
-        `漢字撩戦 ${record.templateName} 採点結果シート`,
-      );
+      await printPngBlob(sheet.blob, `${sheetTitlePrefix} 採点結果シート`);
     } catch {
       setErrorMessage('印刷画面の起動に失敗しました。PNG保存から印刷をお試しください。');
     }
@@ -109,7 +110,7 @@ export function ResultSheetPanel({
       await sharePngBlob(
         sheet.blob,
         sheet.fileName,
-        `漢字撩戦 ${record.templateName} 採点結果（${record.totalEarned}/${record.totalMax}点）`,
+        `${sheetTitlePrefix} 採点結果（${record.totalEarned}/${record.totalMax}点）`,
       );
     } catch {
       setErrorMessage('画像の共有に失敗しました。PNG保存または画像の長押し保存をご利用ください。');

@@ -26,6 +26,8 @@ type ActiveDialog =
 export default function App() {
   const phase = useExamSessionStore((state) => state.phase);
   const templateId = useExamSessionStore((state) => state.templateId);
+  const examFormat = useExamSessionStore((state) => state.examFormat);
+  const examName = useExamSessionStore((state) => state.examName);
   const historiesByQuestion = useExamSessionStore(
     (state) => state.historiesByQuestion,
   );
@@ -82,7 +84,16 @@ export default function App() {
 
   const handleConfirmFinalizeGrading = () => {
     const template = resolveActiveTemplate(templateId);
-    const record = buildExamResultRecord(template, gradesByQuestion);
+    const record = buildExamResultRecord(
+      template,
+      gradesByQuestion,
+      undefined,
+      undefined,
+      {
+        examFormat,
+        examName,
+      },
+    );
     addHistoryRecord(record);
     completeGrading(record.id);
     setActiveDialog(null);
@@ -103,14 +114,25 @@ export default function App() {
           isCompactLayout ? 'px-4 py-1.5' : 'px-6 py-4',
         )}
       >
-        <h1
-          className={cn(
-            'font-bold tracking-tight',
-            isCompactLayout ? 'text-base' : 'text-2xl',
+        <div className="flex min-w-0 items-center gap-2.5">
+          <h1
+            className={cn(
+              'shrink-0 font-bold tracking-tight',
+              isCompactLayout ? 'text-base' : 'text-2xl',
+            )}
+          >
+            漢字撩戦
+          </h1>
+          {isCompactLayout && examName && (
+            <span
+              data-exam-name="header"
+              title={examName}
+              className="truncate border-l border-border pl-2.5 text-xs font-medium tracking-wider text-muted-foreground"
+            >
+              {examName}
+            </span>
           )}
-        >
-          漢字撩戦
-        </h1>
+        </div>
 
         {phase === 'exam' && (
           <button
@@ -171,9 +193,16 @@ export default function App() {
       <ExamSetupDialog
         open={activeDialog === 'setup-exam'}
         defaultTemplateId={templateId}
-        onStart={(selectedTemplateId) => {
+        onStart={({
+          templateId: selectedTemplateId,
+          examFormat: selectedFormat,
+          examName: selectedExamName,
+        }) => {
           setActiveDialog(null);
-          startExam(selectedTemplateId);
+          startExam(selectedTemplateId, {
+            examFormat: selectedFormat,
+            examName: selectedExamName,
+          });
         }}
         onCancel={() => setActiveDialog(null)}
       />

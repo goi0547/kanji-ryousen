@@ -23,12 +23,14 @@ describe('ResultScreen', () => {
       },
       '2026-12-11T15:35:00.000Z',
       'res-display-1',
+      { examFormat: 'official', examName: 'R5-3本試験' },
     );
 
     render(<ResultScreen record={record} onReturnTop={onReturnTop} />);
 
     const totalSection = screen.getByRole('region', { name: '合計得点' });
     expect(totalSection).toHaveTextContent('一級');
+    expect(totalSection).toHaveTextContent('R5-3本試験');
     expect(totalSection).toHaveTextContent('6/200点');
     expect(totalSection).toHaveTextContent('得点率 3.0%');
     expect(totalSection).toHaveTextContent('不合格');

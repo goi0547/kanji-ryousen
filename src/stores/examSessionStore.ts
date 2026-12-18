@@ -5,6 +5,11 @@ import {
   KANKEN_LEVEL_1_TEMPLATE_ID,
 } from '@/repositories/builtInTemplates';
 import { examTemplateRepository } from '@/repositories/examTemplateRepository';
+import {
+  isExamFormat,
+  type ExamFormat,
+  type ExamMetadata,
+} from '@/types/examMetadata';
 import type { ExamTemplate } from '@/types/examTemplate';
 import { isGradeResult, type GradeResult } from '@/types/grading';
 import type {
@@ -21,6 +26,10 @@ import {
   redoCanvasAction,
   undoCanvasAction,
 } from '@/utils/canvasHistory';
+import {
+  sanitizeExamName,
+  supportsExamFormatSelection,
+} from '@/utils/examMetadata';
 import { expandTemplateQuestions } from '@/utils/examTemplate';
 import { isDrawingTool, isStrokeWidthPreset } from '@/utils/handwriting';
 import { createSafeLocalStorage } from '@/utils/safeStorage';
@@ -39,6 +48,8 @@ export type ExamSessionPhase = 'idle' | 'exam' | 'grading' | 'result';
 interface PersistedExamSession {
   phase: ExamSessionPhase;
   templateId: string;
+  examFormat?: ExamFormat;
+  examName?: string;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
   strokesByQuestion: Record<string, Stroke[]>;
@@ -48,6 +59,8 @@ interface PersistedExamSession {
 interface ExamSessionState {
   phase: ExamSessionPhase;
   templateId: string;
+  examFormat: ExamFormat | undefined;
+  examName: string;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
   historiesByQuestion: Record<string, CanvasHistoryState>;
@@ -56,7 +69,7 @@ interface ExamSessionState {
   penWidth: StrokeWidthPreset;
   eraserWidth: StrokeWidthPreset;
   storageError: string | null;
-  startExam: (templateId?: string) => void;
+  startExam: (templateId?: string, metadata?: ExamMetadata) => void;
   startGrading: () => void;
   completeGrading: (resultId: string) => void;
   selectQuestion: (questionId: string) => void;
@@ -145,6 +158,8 @@ export function extractPersistedSession(
 ): {
   phase: ExamSessionPhase;
   templateId: string;
+  examFormat: ExamFormat | undefined;
+  examName: string;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
   historiesByQuestion: Record<string, CanvasHistoryState>;
@@ -157,6 +172,8 @@ export function extractPersistedSession(
     return {
       phase: 'idle',
       templateId: defaultTemplate.id,
+      examFormat: undefined,
+      examName: '',
       currentQuestionId: defaultQuestionId,
       lastCompletedResultId: null,
       historiesByQuestion: {},
@@ -233,9 +250,17 @@ export function extractPersistedSession(
     }
   }
 
+  const examFormat =
+    supportsExamFormatSelection(template) && isExamFormat(record.examFormat)
+      ? record.examFormat
+      : undefined;
+  const examName = sanitizeExamName(record.examName) ?? '';
+
   return {
     phase,
     templateId: template.id,
+    examFormat,
+    examName,
     currentQuestionId,
     lastCompletedResultId,
     historiesByQuestion,
@@ -287,6 +312,8 @@ export const useExamSessionStore = create<ExamSessionState>()(
     (set) => ({
       phase: 'idle',
       templateId: KANKEN_LEVEL_1_TEMPLATE_ID,
+      examFormat: undefined,
+      examName: '',
       currentQuestionId: DEFAULT_FIRST_QUESTION_ID,
       lastCompletedResultId: null,
       historiesByQuestion: {},
@@ -295,12 +322,20 @@ export const useExamSessionStore = create<ExamSessionState>()(
       penWidth: 'medium',
       eraserWidth: 'medium',
       storageError: null,
-      startExam: (templateId) =>
+      startExam: (templateId, metadata) =>
         set((state) => {
           const template = resolveActiveTemplate(templateId ?? state.templateId);
+          const examFormat =
+            supportsExamFormatSelection(template) &&
+            isExamFormat(metadata?.examFormat)
+              ? metadata.examFormat
+              : undefined;
+          const examName = sanitizeExamName(metadata?.examName) ?? '';
           return {
             phase: 'exam',
             templateId: template.id,
+            examFormat,
+            examName,
             currentQuestionId: getFirstQuestionId(template),
             lastCompletedResultId: null,
             historiesByQuestion: {},
@@ -366,6 +401,8 @@ export const useExamSessionStore = create<ExamSessionState>()(
         set({
           phase: 'idle',
           templateId: template.id,
+          examFormat: undefined,
+          examName: '',
           currentQuestionId: getFirstQuestionId(template),
           lastCompletedResultId: null,
           historiesByQuestion: {},
@@ -389,6 +426,8 @@ export const useExamSessionStore = create<ExamSessionState>()(
       partialize: (state): PersistedExamSession => ({
         phase: state.phase,
         templateId: state.templateId,
+        ...(state.examFormat ? { examFormat: state.examFormat } : {}),
+        ...(state.examName ? { examName: state.examName } : {}),
         currentQuestionId: state.currentQuestionId,
         lastCompletedResultId: state.lastCompletedResultId,
         strokesByQuestion: serializeStrokesByQuestion(state.historiesByQuestion),

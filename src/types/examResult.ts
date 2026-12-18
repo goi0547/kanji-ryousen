@@ -1,3 +1,4 @@
+import type { ExamFormat } from '@/types/examMetadata';
 import type { GradeResult } from '@/types/grading';
 import type { MajorSectionScore } from '@/utils/scoring';
 
@@ -8,6 +9,8 @@ export interface ExamResultRecord {
   id: string;
   templateId: string;
   templateName: string;
+  examFormat?: ExamFormat;
+  examName?: string;
   completedAt: string;
   totalEarned: number;
   totalMax: number;

@@ -6,6 +6,7 @@ import {
   evaluatePassStatus,
   formatCompletedAt,
 } from '@/utils/examResult';
+import { sanitizeExamName } from '@/utils/examMetadata';
 import { drawStrokeOnContext } from '@/utils/handwriting';
 import {
   A4_LANDSCAPE_HEIGHT,
@@ -27,6 +28,7 @@ export interface RenderExamSheetOptions {
   template: ExamTemplate;
   mode?: ExamSheetMode;
   record?: ExamResultRecord;
+  examName?: string;
   strokesByQuestion?: Readonly<Record<string, readonly Stroke[]>>;
 }
 
@@ -63,18 +65,26 @@ function setFont(
 export function createResultSheetFileName(
   templateName: string,
   completedAt: string,
+  examName?: string,
 ): string {
-  const safeName = templateName.replace(/[\\/:*?"<>|\s]+/g, '_').trim() || 'exam';
+  const safeTemplateName =
+    templateName.replace(/[\\/:*?"<>|\s]+/g, '_').trim() || 'exam';
+  const safeExamName = examName
+    ? examName.replace(/[\\/:*?"<>|\s]+/g, '_').trim()
+    : '';
+  const namePart = safeExamName
+    ? `${safeTemplateName}_${safeExamName}`
+    : safeTemplateName;
   const date = new Date(completedAt);
   if (Number.isNaN(date.getTime())) {
-    return `漢字撩戦_${safeName}.png`;
+    return `漢字撩戦_${namePart}.png`;
   }
   const yyyy = date.getFullYear();
   const mm = String(date.getMonth() + 1).padStart(2, '0');
   const dd = String(date.getDate()).padStart(2, '0');
   const hh = String(date.getHours()).padStart(2, '0');
   const mi = String(date.getMinutes()).padStart(2, '0');
-  return `漢字撩戦_${safeName}_${yyyy}${mm}${dd}_${hh}${mi}.png`;
+  return `漢字撩戦_${namePart}_${yyyy}${mm}${dd}_${hh}${mi}.png`;
 }
 
 function drawHeader(
@@ -115,10 +125,24 @@ function drawHeader(
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
+  let cursorX = badgeX + badgeWidth + 20;
+  const resolvedExamName = sanitizeExamName(options.examName ?? record?.examName);
+  if (resolvedExamName) {
+    setFont(ctx, 26, 'bold');
+    ctx.fillStyle = COLOR.ink;
+    const maxExamNameWidth = 960;
+    const examNameWidth = Math.min(
+      ctx.measureText(resolvedExamName).width,
+      maxExamNameWidth,
+    );
+    ctx.fillText(resolvedExamName, cursorX, topY + 18, maxExamNameWidth);
+    cursorX += examNameWidth + 20;
+  }
+
   setFont(ctx, 22, 'normal');
   ctx.fillStyle = COLOR.muted;
   const subtitle = mode === 'result' ? '自己採点 結果シート' : '解答用紙';
-  ctx.fillText(subtitle, badgeX + badgeWidth + 20, topY + 20);
+  ctx.fillText(subtitle, cursorX, topY + 20);
 
   if (mode === 'result' && record) {
     setFont(ctx, 20, 'normal');
@@ -509,6 +533,7 @@ export async function generateExamSheetPng(
   const fileName = createResultSheetFileName(
     options.template.name,
     options.record?.completedAt ?? new Date().toISOString(),
+    options.examName ?? options.record?.examName,
   );
   return { blob, fileName };
 }

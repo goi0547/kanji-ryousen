@@ -1,9 +1,11 @@
+import { isExamFormat, type ExamMetadata } from '@/types/examMetadata';
 import type { ExamTemplate } from '@/types/examTemplate';
 import {
   EXAM_RESULT_SCHEMA_VERSION,
   type ExamResultRecord,
 } from '@/types/examResult';
 import { isGradeResult, type GradeResult } from '@/types/grading';
+import { sanitizeExamName } from '@/utils/examMetadata';
 import { expandTemplateQuestions } from '@/utils/examTemplate';
 import { calculateExamScores, type MajorSectionScore, type SubSectionScore } from '@/utils/scoring';
 
@@ -19,9 +21,14 @@ export function buildExamResultRecord(
   gradesByQuestion: Readonly<Record<string, GradeResult>>,
   completedAt = new Date().toISOString(),
   id = createResultId(),
+  metadata?: ExamMetadata,
 ): ExamResultRecord {
   const questions = expandTemplateQuestions(template);
   const summary = calculateExamScores(template, gradesByQuestion);
+  const sanitizedExamName = sanitizeExamName(metadata?.examName);
+  const examFormat = isExamFormat(metadata?.examFormat)
+    ? metadata.examFormat
+    : undefined;
 
   const sanitizedGrades: Record<string, GradeResult> = {};
   let correctCount = 0;
@@ -48,6 +55,8 @@ export function buildExamResultRecord(
     id,
     templateId: template.id,
     templateName: template.name,
+    ...(examFormat ? { examFormat } : {}),
+    ...(sanitizedExamName ? { examName: sanitizedExamName } : {}),
     completedAt,
     totalEarned: summary.total.earned,
     totalMax: summary.total.max,
@@ -171,6 +180,8 @@ export function normalizeExamResultRecord(
     value.id.trim().length === 0 ||
     typeof value.templateId !== 'string' ||
     typeof value.templateName !== 'string' ||
+    (value.examFormat !== undefined && !isExamFormat(value.examFormat)) ||
+    (value.examName !== undefined && typeof value.examName !== 'string') ||
     typeof value.completedAt !== 'string' ||
     !isNonNegativeNumber(value.totalEarned) ||
     !isNonNegativeNumber(value.totalMax) ||
@@ -202,11 +213,15 @@ export function normalizeExamResultRecord(
     }
   }
 
+  const sanitizedExamName = sanitizeExamName(value.examName);
+
   return {
     version: EXAM_RESULT_SCHEMA_VERSION,
     id: value.id,
     templateId: value.templateId,
     templateName: value.templateName,
+    ...(isExamFormat(value.examFormat) ? { examFormat: value.examFormat } : {}),
+    ...(sanitizedExamName ? { examName: sanitizedExamName } : {}),
     completedAt: value.completedAt,
     totalEarned: value.totalEarned,
     totalMax: value.totalMax,

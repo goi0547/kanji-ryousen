@@ -20,6 +20,7 @@ describe('examResult utilities', () => {
       },
       '2026-12-11T15:30:00.000Z',
       'result-test-1',
+      { examFormat: 'official', examName: 'R5-3本試験' },
     );
 
     expect(record).toMatchObject({
@@ -27,6 +28,8 @@ describe('examResult utilities', () => {
       id: 'result-test-1',
       templateId: 'preset-kanken-1',
       templateName: '一級',
+      examFormat: 'official',
+      examName: 'R5-3本試験',
       totalEarned: 4,
       totalMax: 200,
       passingScore: 160,
@@ -72,6 +75,9 @@ describe('examResult utilities', () => {
     );
 
     expect(normalizeExamResultRecord(valid)).toEqual(valid);
+    expect(
+      normalizeExamResultRecord({ ...valid, examFormat: 'invalid-format' }),
+    ).toBeNull();
     expect(normalizeExamResultRecord({ version: 99, id: 'bad' })).toBeNull();
     expect(normalizeExamResultRecord(null)).toBeNull();
   });

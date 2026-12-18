@@ -9,7 +9,7 @@ import type { ExamTemplate } from '@/types/examTemplate';
 import { ExamSetupDialog } from './ExamSetupDialog';
 
 describe('ExamSetupDialog', () => {
-  it('一級・準一級から選択し「試験を開始」で選択テンプレートIDを通知する', () => {
+  it('一級・準一級で形式「本試験」と年度・回を選択し整形済みの試験名を通知する', () => {
     const onStart = vi.fn();
     const onCancel = vi.fn();
 
@@ -25,18 +25,72 @@ describe('ExamSetupDialog', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     const level1Radio = screen.getByRole('radio', { name: /^一級/ });
     const pre1Radio = screen.getByRole('radio', { name: /^準一級/ });
+    const officialRadio = screen.getByRole('radio', { name: '本試験' });
+    const mockRadio = screen.getByRole('radio', { name: '模試' });
 
     expect(level1Radio).toHaveAttribute('aria-checked', 'true');
     expect(pre1Radio).toHaveAttribute('aria-checked', 'false');
+    expect(officialRadio).toHaveAttribute('aria-checked', 'true');
+    expect(mockRadio).toHaveAttribute('aria-checked', 'false');
 
     fireEvent.click(pre1Radio);
     expect(pre1Radio).toHaveAttribute('aria-checked', 'true');
 
+    // 令和5年度 第3回 → R5-3本試験
+    const yearSelect = screen.getByLabelText('年度');
+    const roundSelect = screen.getByLabelText('回');
+    fireEvent.change(yearSelect, { target: { value: 'R5' } });
+    fireEvent.change(roundSelect, { target: { value: '3' } });
+    expect(screen.getByText('R5-3本試験')).toBeInTheDocument();
+
+    // 平成30年度 第1回 → H30-1本試験
+    fireEvent.change(yearSelect, { target: { value: 'H30' } });
+    fireEvent.change(roundSelect, { target: { value: '1' } });
+    expect(screen.getByText('H30-1本試験')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
-    expect(onStart).toHaveBeenCalledWith(KANKEN_PRE_1_TEMPLATE_ID);
+    expect(onStart).toHaveBeenCalledWith({
+      templateId: KANKEN_PRE_1_TEMPLATE_ID,
+      examFormat: 'official',
+      examName: 'H30-1本試験',
+    });
   });
 
-  it('カスタムテンプレートが存在する場合は一覧に表示され選択できる', () => {
+  it('形式で「模試」を選ぶと自由入力の試験名と任意の回を設定でき、「第n回○○模試」として通知する', () => {
+    const onStart = vi.fn();
+
+    render(
+      <ExamSetupDialog
+        open
+        defaultTemplateId={KANKEN_LEVEL_1_TEMPLATE_ID}
+        onStart={onStart}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('radio', { name: '模試' }));
+    expect(screen.queryByLabelText('年度')).not.toBeInTheDocument();
+
+    const examNameInput = screen.getByLabelText('試験名');
+    const roundInput = screen.getByLabelText('回（任意）');
+
+    // 回を未入力のままでも開始できる
+    fireEvent.change(examNameInput, { target: { value: '○○模試' } });
+    expect(screen.getByText('○○模試')).toBeInTheDocument();
+
+    // 回に数字を入力すると「第n回○○模試」としてプレビュー・通知される
+    fireEvent.change(roundInput, { target: { value: '3' } });
+    expect(screen.getByText('第3回○○模試')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
+    expect(onStart).toHaveBeenCalledWith({
+      templateId: KANKEN_LEVEL_1_TEMPLATE_ID,
+      examFormat: 'mock',
+      examName: '第3回○○模試',
+    });
+  });
+
+  it('カスタムテンプレート選択時は「形式」を表示せず、試験名と任意の回を設定できる', () => {
     const onStart = vi.fn();
     const customTemplate: ExamTemplate = {
       version: 1,
@@ -69,11 +123,30 @@ describe('ExamSetupDialog', () => {
     );
 
     expect(screen.getByText('カスタムテンプレート')).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: '形式' })).toBeInTheDocument();
+
     const customRadio = screen.getByRole('radio', { name: /自作弱点模試/ });
     fireEvent.click(customRadio);
+
+    expect(
+      screen.queryByRole('radiogroup', { name: '形式' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('年度')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('試験名'), {
+      target: { value: '四字熟語対策' },
+    });
+    fireEvent.change(screen.getByLabelText('回（任意）'), {
+      target: { value: '２' },
+    });
+    expect(screen.getByText('第2回四字熟語対策')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
 
-    expect(onStart).toHaveBeenCalledWith('custom-drill-1');
+    expect(onStart).toHaveBeenCalledWith({
+      templateId: 'custom-drill-1',
+      examName: '第2回四字熟語対策',
+    });
   });
 
   it('キャンセルボタンおよびEscapeキーでonCancelを呼ぶ', () => {
