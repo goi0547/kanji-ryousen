@@ -22,6 +22,7 @@ export interface ExamTemplate {
   name: string;
   isBuiltIn: boolean;
   passingScore?: number;
+  timeLimitSeconds?: number;
   majorSections: MajorSection[];
   createdAt?: string;
   updatedAt?: string;
@@ -45,6 +46,7 @@ export interface ExamTemplateSummary {
   totalQuestions: number;
   totalPoints: number;
   passingScore?: number;
+  timeLimitSeconds?: number;
 }
 
 export interface CustomTemplatesStoragePayload {

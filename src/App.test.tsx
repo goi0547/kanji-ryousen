@@ -80,18 +80,31 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '試験を解く' }));
     fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
+
+    // 途中の問題（（九）問2 ア）へ移動してから「採点する」を押下
+    const navDuringExam = screen.getByRole('navigation', { name: '設問一覧' });
+    fireEvent.click(
+      within(navDuringExam).getByRole('button', { name: '（九） 問2 ア' }),
+    );
+    expect(screen.getByLabelText('現在の設問')).toHaveTextContent(
+      '（九） 問2 ア',
+    );
+
     fireEvent.click(screen.getByRole('button', { name: '採点する' }));
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('試験を終了して、自己採点へ移りますか？');
 
-    // 「いいえ」→ ダイアログが閉じて試験画面のまま
+    // 「いいえ」→ ダイアログが閉じて試験画面のまま（設問位置もそのまま）
     fireEvent.click(screen.getByRole('button', { name: 'いいえ' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '採点する' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'ペン' })).toBeInTheDocument();
+    expect(screen.getByLabelText('現在の設問')).toHaveTextContent(
+      '（九） 問2 ア',
+    );
 
-    // 再度「採点する」→「はい」で採点画面へ遷移
+    // 再度「採点する」→「はい」で採点画面へ遷移し、最初の問題（（一） 1）へ自動移動する
     fireEvent.click(screen.getByRole('button', { name: '採点する' }));
     fireEvent.click(screen.getByRole('button', { name: 'はい' }));
 
@@ -99,6 +112,7 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: '採点する' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'ペン' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '採点を確定' })).toBeInTheDocument();
+    expect(screen.getByLabelText('現在の設問')).toHaveTextContent('（一） 1');
     expect(screen.getByLabelText('手書き解答キャンバス')).toHaveAttribute(
       'aria-readonly',
       'true',
@@ -251,5 +265,100 @@ describe('App', () => {
     expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).not.toContain(
       'stroke-disposable',
     );
+  });
+
+  it('時間計測「あり」で試験画面にタイマーを表示し、時間切れ時に「試験終了時間です。」から採点画面へ移動できる', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-21T09:00:00.000Z'));
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: '試験を解く' }));
+      expect(screen.getByRole('radio', { name: 'あり' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
+
+      // 初期残り時間は 60:00
+      const timer = screen.getByRole('timer', { name: '残り時間' });
+      expect(timer).toHaveTextContent('60:00');
+      expect(timer).toHaveAttribute('data-timer-warning', 'false');
+
+      // 途中の問題へ移動し、53分59秒経過 → 残り 06:01（10%超のため通常表示）
+      const nav = screen.getByRole('navigation', { name: '設問一覧' });
+      fireEvent.click(within(nav).getByRole('button', { name: '（二） 1' }));
+
+      act(() => {
+        vi.setSystemTime(new Date('2026-12-21T09:53:59.000Z'));
+        vi.advanceTimersByTime(250);
+      });
+      expect(screen.getByRole('timer', { name: '残り時間' })).toHaveTextContent(
+        '06:01',
+      );
+      expect(screen.getByRole('timer', { name: '残り時間' })).toHaveAttribute(
+        'data-timer-warning',
+        'false',
+      );
+
+      // さらに1秒経過（計54分）→ 残り 06:00（残り10%以下のため警告表示）
+      act(() => {
+        vi.setSystemTime(new Date('2026-12-21T09:54:00.000Z'));
+        vi.advanceTimersByTime(250);
+      });
+      expect(screen.getByRole('timer', { name: '残り時間' })).toHaveTextContent(
+        '06:00',
+      );
+      expect(screen.getByRole('timer', { name: '残り時間' })).toHaveAttribute(
+        'data-timer-warning',
+        'true',
+      );
+
+      // さらに6分経過（計60分）→ 時間切れダイアログが表示される
+      act(() => {
+        vi.setSystemTime(new Date('2026-12-21T10:00:00.000Z'));
+        vi.advanceTimersByTime(250);
+      });
+      const timeUpDialog = screen.getByRole('dialog');
+      expect(timeUpDialog).toHaveTextContent('試験終了時間です。');
+      const proceedButton = within(timeUpDialog).getByRole('button', {
+        name: '採点画面へ移動',
+      });
+
+      // 採点画面へ移動するとタイマーが消え、最初の問題（（一） 1）へ自動移動する
+      fireEvent.click(proceedButton);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('timer', { name: '残り時間' }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '採点を確定' })).toBeInTheDocument();
+      expect(screen.getByLabelText('現在の設問')).toHaveTextContent('（一） 1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('時間計測「なし」で開始した場合はタイマーを表示せず時間切れにならない', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-21T09:00:00.000Z'));
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: '試験を解く' }));
+      fireEvent.click(screen.getByRole('radio', { name: 'なし' }));
+      fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
+
+      expect(
+        screen.queryByRole('timer', { name: '残り時間' }),
+      ).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(120_000);
+      });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '採点する' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

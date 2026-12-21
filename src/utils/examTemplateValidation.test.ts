@@ -111,4 +111,36 @@ describe('validateExamTemplate', () => {
     const decimalPassing = validateExamTemplate({ ...base, passingScore: 15.5 });
     expect(decimalPassing.ok).toBe(false);
   });
+
+  it('試験時間（timeLimitSeconds）は未設定または正の整数を許容し、0以下や小数を拒否する', () => {
+    const base = {
+      version: 1,
+      id: 'custom-time-test',
+      name: '時間設定テスト',
+      isBuiltIn: false,
+      majorSections: [
+        {
+          id: 'sec-1',
+          label: '（一）',
+          subSections: [
+            {
+              id: 'sec-1-main',
+              questionCount: 5,
+              pointsPerQuestion: 2,
+              numberingStyle: 'number',
+            },
+          ],
+        },
+      ],
+    };
+
+    const withTime = validateExamTemplate({ ...base, timeLimitSeconds: 90 });
+    expect(withTime.ok).toBe(true);
+    if (withTime.ok) {
+      expect(withTime.template.timeLimitSeconds).toBe(90);
+    }
+
+    expect(validateExamTemplate({ ...base, timeLimitSeconds: 0 }).ok).toBe(false);
+    expect(validateExamTemplate({ ...base, timeLimitSeconds: 1.5 }).ok).toBe(false);
+  });
 });

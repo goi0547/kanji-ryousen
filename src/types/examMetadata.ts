@@ -16,8 +16,13 @@ export interface ExamMetadata {
   examName?: string;
 }
 
+export interface ExamStartOptions extends ExamMetadata {
+  timerEnabled?: boolean;
+}
+
 export interface ExamSetupSelection extends ExamMetadata {
   templateId: string;
+  timerEnabled: boolean;
 }
 
 export function isExamFormat(value: unknown): value is ExamFormat {

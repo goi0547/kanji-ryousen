@@ -30,6 +30,7 @@ describe('examTemplate utilities', () => {
       totalQuestions: 130,
       totalPoints: 200,
       passingScore: 160,
+      timeLimitSeconds: 3600,
     });
   });
 
@@ -108,6 +109,7 @@ describe('examTemplate utilities', () => {
       totalQuestions: 130,
       totalPoints: 200,
       passingScore: 160,
+      timeLimitSeconds: 3600,
     });
 
     const questions = expandTemplateQuestions(KANKEN_PRE_1_TEMPLATE);

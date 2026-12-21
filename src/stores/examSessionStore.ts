@@ -8,7 +8,7 @@ import { examTemplateRepository } from '@/repositories/examTemplateRepository';
 import {
   isExamFormat,
   type ExamFormat,
-  type ExamMetadata,
+  type ExamStartOptions,
 } from '@/types/examMetadata';
 import type { ExamTemplate } from '@/types/examTemplate';
 import { isGradeResult, type GradeResult } from '@/types/grading';
@@ -50,6 +50,8 @@ interface PersistedExamSession {
   templateId: string;
   examFormat?: ExamFormat;
   examName?: string;
+  timerEndAt?: number | null;
+  timerDurationSeconds?: number | null;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
   strokesByQuestion: Record<string, Stroke[]>;
@@ -61,6 +63,8 @@ interface ExamSessionState {
   templateId: string;
   examFormat: ExamFormat | undefined;
   examName: string;
+  timerEndAt: number | null;
+  timerDurationSeconds: number | null;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
   historiesByQuestion: Record<string, CanvasHistoryState>;
@@ -69,7 +73,7 @@ interface ExamSessionState {
   penWidth: StrokeWidthPreset;
   eraserWidth: StrokeWidthPreset;
   storageError: string | null;
-  startExam: (templateId?: string, metadata?: ExamMetadata) => void;
+  startExam: (templateId?: string, options?: ExamStartOptions) => void;
   startGrading: () => void;
   completeGrading: (resultId: string) => void;
   selectQuestion: (questionId: string) => void;
@@ -160,6 +164,8 @@ export function extractPersistedSession(
   templateId: string;
   examFormat: ExamFormat | undefined;
   examName: string;
+  timerEndAt: number | null;
+  timerDurationSeconds: number | null;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
   historiesByQuestion: Record<string, CanvasHistoryState>;
@@ -174,6 +180,8 @@ export function extractPersistedSession(
       templateId: defaultTemplate.id,
       examFormat: undefined,
       examName: '',
+      timerEndAt: null,
+      timerDurationSeconds: null,
       currentQuestionId: defaultQuestionId,
       lastCompletedResultId: null,
       historiesByQuestion: {},
@@ -255,12 +263,29 @@ export function extractPersistedSession(
       ? record.examFormat
       : undefined;
   const examName = sanitizeExamName(record.examName) ?? '';
+  const timerEndAt =
+    phase === 'exam' &&
+    typeof record.timerEndAt === 'number' &&
+    Number.isFinite(record.timerEndAt) &&
+    record.timerEndAt > 0
+      ? record.timerEndAt
+      : null;
+  const timerDurationSeconds =
+    timerEndAt !== null
+      ? typeof record.timerDurationSeconds === 'number' &&
+        Number.isFinite(record.timerDurationSeconds) &&
+        record.timerDurationSeconds > 0
+        ? record.timerDurationSeconds
+        : (template.timeLimitSeconds ?? null)
+      : null;
 
   return {
     phase,
     templateId: template.id,
     examFormat,
     examName,
+    timerEndAt,
+    timerDurationSeconds,
     currentQuestionId,
     lastCompletedResultId,
     historiesByQuestion,
@@ -314,6 +339,8 @@ export const useExamSessionStore = create<ExamSessionState>()(
       templateId: KANKEN_LEVEL_1_TEMPLATE_ID,
       examFormat: undefined,
       examName: '',
+      timerEndAt: null,
+      timerDurationSeconds: null,
       currentQuestionId: DEFAULT_FIRST_QUESTION_ID,
       lastCompletedResultId: null,
       historiesByQuestion: {},
@@ -322,27 +349,49 @@ export const useExamSessionStore = create<ExamSessionState>()(
       penWidth: 'medium',
       eraserWidth: 'medium',
       storageError: null,
-      startExam: (templateId, metadata) =>
+      startExam: (templateId, options) =>
         set((state) => {
           const template = resolveActiveTemplate(templateId ?? state.templateId);
           const examFormat =
             supportsExamFormatSelection(template) &&
-            isExamFormat(metadata?.examFormat)
-              ? metadata.examFormat
+            isExamFormat(options?.examFormat)
+              ? options.examFormat
               : undefined;
-          const examName = sanitizeExamName(metadata?.examName) ?? '';
+          const examName = sanitizeExamName(options?.examName) ?? '';
+          const shouldStartTimer =
+            options?.timerEnabled === true &&
+            typeof template.timeLimitSeconds === 'number' &&
+            template.timeLimitSeconds > 0;
+          const timerDurationSeconds = shouldStartTimer
+            ? (template.timeLimitSeconds ?? null)
+            : null;
+          const timerEndAt =
+            timerDurationSeconds !== null
+              ? Date.now() + timerDurationSeconds * 1000
+              : null;
           return {
             phase: 'exam',
             templateId: template.id,
             examFormat,
             examName,
+            timerEndAt,
+            timerDurationSeconds,
             currentQuestionId: getFirstQuestionId(template),
             lastCompletedResultId: null,
             historiesByQuestion: {},
             gradesByQuestion: {},
           };
         }),
-      startGrading: () => set({ phase: 'grading' }),
+      startGrading: () =>
+        set((state) => {
+          const template = resolveActiveTemplate(state.templateId);
+          return {
+            phase: 'grading',
+            timerEndAt: null,
+            timerDurationSeconds: null,
+            currentQuestionId: getFirstQuestionId(template),
+          };
+        }),
       completeGrading: (resultId) =>
         set({
           phase: 'result',
@@ -403,6 +452,8 @@ export const useExamSessionStore = create<ExamSessionState>()(
           templateId: template.id,
           examFormat: undefined,
           examName: '',
+          timerEndAt: null,
+          timerDurationSeconds: null,
           currentQuestionId: getFirstQuestionId(template),
           lastCompletedResultId: null,
           historiesByQuestion: {},
@@ -428,6 +479,12 @@ export const useExamSessionStore = create<ExamSessionState>()(
         templateId: state.templateId,
         ...(state.examFormat ? { examFormat: state.examFormat } : {}),
         ...(state.examName ? { examName: state.examName } : {}),
+        ...(state.timerEndAt !== null
+          ? {
+              timerEndAt: state.timerEndAt,
+              timerDurationSeconds: state.timerDurationSeconds,
+            }
+          : {}),
         currentQuestionId: state.currentQuestionId,
         lastCompletedResultId: state.lastCompletedResultId,
         strokesByQuestion: serializeStrokesByQuestion(state.historiesByQuestion),

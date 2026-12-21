@@ -48,6 +48,7 @@ describe('useExamSessionStore', () => {
     store.startExam(KANKEN_PRE_1_TEMPLATE_ID, {
       examFormat: 'official',
       examName: 'R5-3本試験',
+      timerEnabled: true,
     });
     expect(useExamSessionStore.getState().phase).toBe('exam');
     expect(useExamSessionStore.getState().templateId).toBe(
@@ -55,6 +56,8 @@ describe('useExamSessionStore', () => {
     );
     expect(useExamSessionStore.getState().examFormat).toBe('official');
     expect(useExamSessionStore.getState().examName).toBe('R5-3本試験');
+    expect(useExamSessionStore.getState().timerDurationSeconds).toBe(3600);
+    expect(useExamSessionStore.getState().timerEndAt).not.toBeNull();
     expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).toContain(
       '"phase":"exam"',
     );
@@ -67,11 +70,27 @@ describe('useExamSessionStore', () => {
     expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).toContain(
       '"examName":"R5-3本試験"',
     );
+    expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).toContain(
+      '"timerDurationSeconds":3600',
+    );
+
+    store.selectQuestion('sec-10-2-q10');
+    expect(useExamSessionStore.getState().currentQuestionId).toBe(
+      'sec-10-2-q10',
+    );
 
     store.startGrading();
     expect(useExamSessionStore.getState().phase).toBe('grading');
+    expect(useExamSessionStore.getState().timerEndAt).toBeNull();
+    expect(useExamSessionStore.getState().timerDurationSeconds).toBeNull();
+    expect(useExamSessionStore.getState().currentQuestionId).toBe(
+      'sec-1-main-q1',
+    );
     expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).toContain(
       '"phase":"grading"',
+    );
+    expect(window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY)).toContain(
+      '"currentQuestionId":"sec-1-main-q1"',
     );
   });
 
@@ -182,6 +201,17 @@ describe('useExamSessionStore', () => {
         points: [{ x: 0.2, y: 0.4, pressure: 0.5 }],
       },
     ]);
+
+    const examTimerRestored = extractPersistedSession({
+      phase: 'exam',
+      templateId: KANKEN_LEVEL_1_TEMPLATE_ID,
+      timerEndAt: 2_000_000,
+      timerDurationSeconds: 3600,
+      currentQuestionId: 'sec-1-main-q1',
+      strokesByQuestion: {},
+    });
+    expect(examTimerRestored.timerEndAt).toBe(2_000_000);
+    expect(examTimerRestored.timerDurationSeconds).toBe(3600);
 
     const v2Restored = extractPersistedSession({
       phase: 'grading',

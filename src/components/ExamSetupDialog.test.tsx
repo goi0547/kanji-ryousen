@@ -48,11 +48,22 @@ describe('ExamSetupDialog', () => {
     fireEvent.change(roundSelect, { target: { value: '1' } });
     expect(screen.getByText('H30-1本試験')).toBeInTheDocument();
 
+    expect(screen.getByText('試験時間：60分')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'あり' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByRole('radio', { name: 'なし' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+
     fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
     expect(onStart).toHaveBeenCalledWith({
       templateId: KANKEN_PRE_1_TEMPLATE_ID,
       examFormat: 'official',
       examName: 'H30-1本試験',
+      timerEnabled: true,
     });
   });
 
@@ -82,11 +93,19 @@ describe('ExamSetupDialog', () => {
     fireEvent.change(roundInput, { target: { value: '3' } });
     expect(screen.getByText('第3回○○模試')).toBeInTheDocument();
 
+    // 時間計測を「なし」に切り替え
+    fireEvent.click(screen.getByRole('radio', { name: 'なし' }));
+    expect(screen.getByRole('radio', { name: 'なし' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+
     fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
     expect(onStart).toHaveBeenCalledWith({
       templateId: KANKEN_LEVEL_1_TEMPLATE_ID,
       examFormat: 'mock',
       examName: '第3回○○模試',
+      timerEnabled: false,
     });
   });
 
@@ -131,6 +150,9 @@ describe('ExamSetupDialog', () => {
     expect(
       screen.queryByRole('radiogroup', { name: '形式' }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('radiogroup', { name: '時間計測' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByLabelText('年度')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('試験名'), {
@@ -146,6 +168,57 @@ describe('ExamSetupDialog', () => {
     expect(onStart).toHaveBeenCalledWith({
       templateId: 'custom-drill-1',
       examName: '第2回四字熟語対策',
+      timerEnabled: false,
+    });
+  });
+
+  it('試験時間が設定されたカスタムテンプレートでは時間計測のあり／なしを選択できる', () => {
+    const onStart = vi.fn();
+    const timedCustomTemplate: ExamTemplate = {
+      version: 1,
+      id: 'custom-timed-1',
+      name: '20分ミニ模試',
+      isBuiltIn: false,
+      timeLimitSeconds: 1200,
+      majorSections: [
+        {
+          id: 'sec-1',
+          label: '（一）',
+          subSections: [
+            {
+              id: 'sec-1-main',
+              questionCount: 10,
+              pointsPerQuestion: 2,
+              numberingStyle: 'number',
+            },
+          ],
+        },
+      ],
+    };
+
+    render(
+      <ExamSetupDialog
+        open
+        templates={[...BUILT_IN_TEMPLATES, timedCustomTemplate]}
+        onStart={onStart}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('radio', { name: /20分ミニ模試/ }));
+    expect(
+      screen.queryByRole('radiogroup', { name: '形式' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('試験時間：20分')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'あり' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
+    expect(onStart).toHaveBeenCalledWith({
+      templateId: 'custom-timed-1',
+      timerEnabled: true,
     });
   });
 

@@ -138,6 +138,9 @@ export function getTemplateSummary(template: ExamTemplate): ExamTemplateSummary 
     ...(template.passingScore !== undefined
       ? { passingScore: template.passingScore }
       : {}),
+    ...(template.timeLimitSeconds !== undefined
+      ? { timeLimitSeconds: template.timeLimitSeconds }
+      : {}),
   };
 }
 

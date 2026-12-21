@@ -12,6 +12,7 @@ export type TemplateValidationResult =
 
 const MAX_QUESTIONS_PER_SUBSECTION = 200;
 const MAX_POINTS_PER_QUESTION = 100;
+const MAX_TIME_LIMIT_SECONDS = 86400;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -186,6 +187,17 @@ export function validateExamTemplate(input: unknown): TemplateValidationResult {
     }
   }
 
+  if (input.timeLimitSeconds !== undefined) {
+    if (
+      !isPositiveInteger(input.timeLimitSeconds) ||
+      input.timeLimitSeconds > MAX_TIME_LIMIT_SECONDS
+    ) {
+      errors.push(
+        `試験時間は1〜${MAX_TIME_LIMIT_SECONDS}秒の整数で指定してください。`,
+      );
+    }
+  }
+
   if (errors.length > 0) {
     return { ok: false, errors };
   }
@@ -199,6 +211,9 @@ export function validateExamTemplate(input: unknown): TemplateValidationResult {
       isBuiltIn: input.isBuiltIn as boolean,
       ...(typeof input.passingScore === 'number'
         ? { passingScore: input.passingScore }
+        : {}),
+      ...(typeof input.timeLimitSeconds === 'number'
+        ? { timeLimitSeconds: input.timeLimitSeconds }
         : {}),
       majorSections: validatedMajorSections,
       ...(isNonEmptyString(input.createdAt)

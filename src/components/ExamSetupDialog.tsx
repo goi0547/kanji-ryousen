@@ -20,6 +20,7 @@ import {
   supportsExamFormatSelection,
 } from '@/utils/examMetadata';
 import { getTemplateSummary } from '@/utils/examTemplate';
+import { formatDurationLabel } from '@/utils/examTimer';
 
 interface ExamSetupDialogProps {
   open: boolean;
@@ -38,6 +39,11 @@ interface TemplateOptionProps {
 const FORMAT_OPTIONS: readonly { value: ExamFormat; label: string }[] = [
   { value: 'official', label: '本試験' },
   { value: 'mock', label: '模試' },
+];
+
+const TIMER_OPTIONS: readonly { value: boolean; label: string }[] = [
+  { value: true, label: 'あり' },
+  { value: false, label: 'なし' },
 ];
 
 function TemplateOption({
@@ -133,6 +139,7 @@ function ExamSetupDialogContent({
   const [officialRound, setOfficialRound] = useState<ExamRound>(1);
   const [freeExamName, setFreeExamName] = useState<string>('');
   const [freeRound, setFreeRound] = useState<string>('');
+  const [timerEnabled, setTimerEnabled] = useState<boolean>(true);
 
   const selectedTemplate = useMemo(
     () =>
@@ -143,6 +150,10 @@ function ExamSetupDialogContent({
   const showFormatSelection = selectedTemplate
     ? supportsExamFormatSelection(selectedTemplate)
     : false;
+  const templateTimeLimitSeconds = selectedTemplate?.timeLimitSeconds;
+  const supportsTimer =
+    typeof templateTimeLimitSeconds === 'number' &&
+    templateTimeLimitSeconds > 0;
   const isOfficialMode = showFormatSelection && examFormat === 'official';
   const officialPreviewName = formatOfficialExamName(
     officialFiscalYear,
@@ -185,7 +196,7 @@ function ExamSetupDialogContent({
 
   const handleStart = () => {
     if (!selectedTemplate) {
-      onStart({ templateId: selectedTemplateId });
+      onStart({ templateId: selectedTemplateId, timerEnabled: false });
       return;
     }
 
@@ -201,6 +212,7 @@ function ExamSetupDialogContent({
     onStart({
       templateId: selectedTemplate.id,
       ...metadata,
+      timerEnabled: supportsTimer ? timerEnabled : false,
     });
   };
 
@@ -469,6 +481,62 @@ function ExamSetupDialogContent({
               </div>
             )}
           </section>
+
+          {supportsTimer && templateTimeLimitSeconds !== undefined && (
+            <section
+              aria-label="時間計測設定"
+              className="space-y-2.5 border-t border-border pt-4"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-xs font-medium tracking-wider text-muted-foreground">
+                  時間計測
+                </h3>
+                <span className="text-[11px] tabular-nums text-muted-foreground">
+                  試験時間：{formatDurationLabel(templateTimeLimitSeconds)}
+                </span>
+              </div>
+
+              <div
+                role="radiogroup"
+                aria-label="時間計測"
+                className="grid grid-cols-2 gap-2"
+              >
+                {TIMER_OPTIONS.map((option) => {
+                  const isSelected = timerEnabled === option.value;
+                  return (
+                    <button
+                      key={option.label}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setTimerEnabled(option.value)}
+                      className={cn(
+                        'flex cursor-pointer items-center justify-center gap-2 rounded-none border px-4 py-2.5 text-sm tracking-wider transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                        isSelected
+                          ? 'border-foreground bg-foreground/5 font-bold text-foreground'
+                          : 'border-border bg-background text-foreground hover:bg-accent',
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border',
+                          isSelected
+                            ? 'border-foreground'
+                            : 'border-muted-foreground/60',
+                        )}
+                      >
+                        {isSelected && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
+                        )}
+                      </span>
+                      <span>{option.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
 
         <div className="mt-6 flex items-center justify-end gap-3 border-t border-border pt-4">

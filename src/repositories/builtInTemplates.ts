@@ -6,12 +6,15 @@ import {
 export const KANKEN_LEVEL_1_TEMPLATE_ID = 'preset-kanken-1';
 export const KANKEN_PRE_1_TEMPLATE_ID = 'preset-kanken-pre-1';
 
+export const DEFAULT_KANKEN_TIME_LIMIT_SECONDS = 3600;
+
 export const KANKEN_LEVEL_1_TEMPLATE: ExamTemplate = {
   version: EXAM_TEMPLATE_SCHEMA_VERSION,
   id: KANKEN_LEVEL_1_TEMPLATE_ID,
   name: '一級',
   isBuiltIn: true,
   passingScore: 160,
+  timeLimitSeconds: DEFAULT_KANKEN_TIME_LIMIT_SECONDS,
   majorSections: [
     {
       id: 'sec-1',
@@ -146,6 +149,7 @@ export const KANKEN_PRE_1_TEMPLATE: ExamTemplate = {
   name: '準一級',
   isBuiltIn: true,
   passingScore: 160,
+  timeLimitSeconds: DEFAULT_KANKEN_TIME_LIMIT_SECONDS,
   majorSections: [
     {
       id: 'sec-1',

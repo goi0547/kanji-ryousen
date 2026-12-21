@@ -1,9 +1,12 @@
+import { Clock } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ExamScreen } from '@/components/ExamScreen';
 import { ExamSetupDialog } from '@/components/ExamSetupDialog';
 import { ResultScreen } from '@/components/ResultScreen';
+import { TimeUpDialog } from '@/components/TimeUpDialog';
 import { TopScreen } from '@/components/TopScreen';
+import { useExamTimer } from '@/hooks/useExamTimer';
 import { useExamHistoryStore } from '@/stores/examHistoryStore';
 import {
   resolveActiveTemplate,
@@ -15,6 +18,10 @@ import {
   buildExamResultRecord,
   countUngradedQuestions,
 } from '@/utils/examResult';
+import {
+  formatRemainingTime,
+  isTimerWarning,
+} from '@/utils/examTimer';
 
 type ActiveDialog =
   | 'setup-exam'
@@ -28,6 +35,10 @@ export default function App() {
   const templateId = useExamSessionStore((state) => state.templateId);
   const examFormat = useExamSessionStore((state) => state.examFormat);
   const examName = useExamSessionStore((state) => state.examName);
+  const timerEndAt = useExamSessionStore((state) => state.timerEndAt);
+  const timerDurationSeconds = useExamSessionStore(
+    (state) => state.timerDurationSeconds,
+  );
   const historiesByQuestion = useExamSessionStore(
     (state) => state.historiesByQuestion,
   );
@@ -53,6 +64,11 @@ export default function App() {
   );
 
   const [activeDialog, setActiveDialog] = useState<ActiveDialog>(null);
+  const { remainingSeconds, isTimeUp } = useExamTimer(
+    timerEndAt,
+    timerDurationSeconds,
+    phase === 'exam',
+  );
 
   const isCompactLayout = phase === 'exam' || phase === 'grading';
   const showResultScreen = phase === 'result' && latestResultRecord !== undefined;
@@ -99,6 +115,10 @@ export default function App() {
     setActiveDialog(null);
   };
 
+  const isWarning =
+    remainingSeconds !== null &&
+    isTimerWarning(remainingSeconds, timerDurationSeconds);
+
   return (
     <div
       className={cn(
@@ -135,13 +155,31 @@ export default function App() {
         </div>
 
         {phase === 'exam' && (
-          <button
-            type="button"
-            onClick={() => setActiveDialog('finish-exam')}
-            className="cursor-pointer rounded-none border-2 border-red-600 bg-background px-3 py-1 text-xs font-bold tracking-wider text-red-700 transition-colors touch-manipulation hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-          >
-            採点する
-          </button>
+          <div className="flex shrink-0 items-center gap-2.5">
+            {remainingSeconds !== null && (
+              <div
+                role="timer"
+                aria-label="残り時間"
+                data-timer-warning={isWarning ? 'true' : 'false'}
+                className={cn(
+                  'inline-flex items-center gap-1 border px-2 py-1 text-xs font-bold tabular-nums tracking-wider',
+                  isWarning
+                    ? 'border-red-500 bg-red-50 text-red-700'
+                    : 'border-border bg-neutral-50 text-foreground',
+                )}
+              >
+                <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{formatRemainingTime(remainingSeconds)}</span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setActiveDialog('finish-exam')}
+              className="cursor-pointer rounded-none border-2 border-red-600 bg-background px-3 py-1 text-xs font-bold tracking-wider text-red-700 transition-colors touch-manipulation hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              採点する
+            </button>
+          </div>
         )}
 
         {phase === 'grading' && (
@@ -197,24 +235,34 @@ export default function App() {
           templateId: selectedTemplateId,
           examFormat: selectedFormat,
           examName: selectedExamName,
+          timerEnabled,
         }) => {
           setActiveDialog(null);
           startExam(selectedTemplateId, {
             examFormat: selectedFormat,
             examName: selectedExamName,
+            timerEnabled,
           });
         }}
         onCancel={() => setActiveDialog(null)}
       />
 
       <ConfirmDialog
-        open={activeDialog === 'finish-exam'}
+        open={!isTimeUp && activeDialog === 'finish-exam'}
         message="試験を終了して、自己採点へ移りますか？"
         onConfirm={() => {
           setActiveDialog(null);
           startGrading();
         }}
         onCancel={() => setActiveDialog(null)}
+      />
+
+      <TimeUpDialog
+        open={isTimeUp}
+        onProceedToGrading={() => {
+          setActiveDialog(null);
+          startGrading();
+        }}
       />
 
       <ConfirmDialog
