@@ -127,5 +127,26 @@ describe('HistoryScreen', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(onDeleteRecord).toHaveBeenCalledTimes(1);
     expect(onDeleteRecord).toHaveBeenCalledWith('rec-2');
+
+    // タブを「得点推移」へ切り替えて本試験グラフ画面を表示できる
+    const listTab = screen.getByRole('tab', { name: '記録一覧' });
+    const chartTab = screen.getByRole('tab', { name: '得点推移' });
+    expect(listTab).toHaveAttribute('aria-selected', 'true');
+    expect(chartTab).toHaveAttribute('aria-selected', 'false');
+
+    fireEvent.click(chartTab);
+    expect(chartTab).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen.getByRole('region', { name: '一級本試験の得点推移グラフ' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /準一級本試験/ }));
+    expect(
+      screen.getByText(/「準一級本試験」の記録がまだありません/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(listTab);
+    expect(listTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: '記録一覧' })).toBeInTheDocument();
   });
 });

@@ -493,5 +493,15 @@ describe('App', () => {
     expect(
       document.querySelector('[data-question-id="sec-1-main-q1"]'),
     ).toHaveTextContent('1○');
+
+    // 「得点推移」タブへ切り替え・再読み込みで同じタブと種別を復元できる
+    fireEvent.click(screen.getByRole('tab', { name: '得点推移' }));
+    expect(
+      screen.getByRole('region', { name: '一級本試験の得点推移グラフ' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /準一級本試験/ }));
+    expect(
+      screen.getByText(/「準一級本試験」の記録がまだありません/),
+    ).toBeInTheDocument();
   });
 });

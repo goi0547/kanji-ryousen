@@ -49,11 +49,19 @@ export default function App() {
   const lastCompletedResultId = useExamSessionStore(
     (state) => state.lastCompletedResultId,
   );
+  const historyTab = useExamSessionStore((state) => state.historyTab);
+  const historyTrendCategory = useExamSessionStore(
+    (state) => state.historyTrendCategory,
+  );
   const expandedHistoryRecordIds = useExamSessionStore(
     (state) => state.expandedHistoryRecordIds,
   );
   const openHistory = useExamSessionStore((state) => state.openHistory);
   const closeHistory = useExamSessionStore((state) => state.closeHistory);
+  const setHistoryTab = useExamSessionStore((state) => state.setHistoryTab);
+  const setHistoryTrendCategory = useExamSessionStore(
+    (state) => state.setHistoryTrendCategory,
+  );
   const toggleHistoryRecordExpanded = useExamSessionStore(
     (state) => state.toggleHistoryRecordExpanded,
   );
@@ -230,6 +238,10 @@ export default function App() {
         ) : showHistoryScreen ? (
           <HistoryScreen
             records={historyRecords}
+            activeTab={historyTab}
+            onChangeTab={setHistoryTab}
+            trendCategory={historyTrendCategory}
+            onChangeTrendCategory={setHistoryTrendCategory}
             expandedRecordIds={expandedHistoryRecordIds}
             onToggleExpand={toggleHistoryRecordExpanded}
             onDeleteRecord={(recordId) => {

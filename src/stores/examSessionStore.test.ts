@@ -337,28 +337,44 @@ describe('useExamSessionStore', () => {
     const store = useExamSessionStore.getState();
 
     store.openHistory();
+    store.setHistoryTab('chart');
+    store.setHistoryTrendCategory('kanken-pre-1');
     store.toggleHistoryRecordExpanded('rec-1');
     expect(useExamSessionStore.getState().phase).toBe('history');
+    expect(useExamSessionStore.getState().historyTab).toBe('chart');
+    expect(useExamSessionStore.getState().historyTrendCategory).toBe(
+      'kanken-pre-1',
+    );
     expect(useExamSessionStore.getState().expandedHistoryRecordIds).toEqual([
       'rec-1',
     ]);
 
     const saved = window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY);
     expect(saved).toContain('"phase":"history"');
+    expect(saved).toContain('"historyTab":"chart"');
+    expect(saved).toContain('"historyTrendCategory":"kanken-pre-1"');
     expect(saved).toContain('"expandedHistoryRecordIds":["rec-1"]');
 
     const restored = extractPersistedSession({
       phase: 'history',
       templateId: KANKEN_LEVEL_1_TEMPLATE_ID,
       currentQuestionId: 'sec-1-main-q1',
+      historyTab: 'chart',
+      historyTrendCategory: 'kanken-pre-1',
       expandedHistoryRecordIds: ['rec-1', 'rec-1', '', 123],
       strokesByQuestion: {},
     });
     expect(restored.phase).toBe('history');
+    expect(restored.historyTab).toBe('chart');
+    expect(restored.historyTrendCategory).toBe('kanken-pre-1');
     expect(restored.expandedHistoryRecordIds).toEqual(['rec-1']);
 
     store.closeHistory();
     expect(useExamSessionStore.getState().phase).toBe('idle');
+    expect(useExamSessionStore.getState().historyTab).toBe('list');
+    expect(useExamSessionStore.getState().historyTrendCategory).toBe(
+      'kanken-1',
+    );
     expect(useExamSessionStore.getState().expandedHistoryRecordIds).toEqual([]);
   });
 });

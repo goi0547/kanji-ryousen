@@ -33,6 +33,7 @@ import {
 import { expandTemplateQuestions } from '@/utils/examTemplate';
 import { isDrawingTool, isStrokeWidthPreset } from '@/utils/handwriting';
 import { createSafeLocalStorage } from '@/utils/safeStorage';
+import type { OfficialTrendCategory } from '@/utils/scoreTrend';
 
 export const ACTIVE_EXAM_STORAGE_KEY = 'kanji-ryousen-active-session';
 
@@ -50,6 +51,8 @@ export type ExamSessionPhase =
   | 'grading'
   | 'result';
 
+export type HistoryViewTab = 'list' | 'chart';
+
 interface PersistedExamSession {
   phase: ExamSessionPhase;
   templateId: string;
@@ -59,6 +62,8 @@ interface PersistedExamSession {
   timerDurationSeconds?: number | null;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
+  historyTab?: HistoryViewTab;
+  historyTrendCategory?: OfficialTrendCategory;
   expandedHistoryRecordIds?: string[];
   strokesByQuestion: Record<string, Stroke[]>;
   gradesByQuestion: Record<string, GradeResult>;
@@ -73,6 +78,8 @@ interface ExamSessionState {
   timerDurationSeconds: number | null;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
+  historyTab: HistoryViewTab;
+  historyTrendCategory: OfficialTrendCategory;
   expandedHistoryRecordIds: string[];
   historiesByQuestion: Record<string, CanvasHistoryState>;
   gradesByQuestion: Record<string, GradeResult>;
@@ -82,6 +89,8 @@ interface ExamSessionState {
   storageError: string | null;
   openHistory: () => void;
   closeHistory: () => void;
+  setHistoryTab: (tab: HistoryViewTab) => void;
+  setHistoryTrendCategory: (category: OfficialTrendCategory) => void;
   toggleHistoryRecordExpanded: (recordId: string) => void;
   removeExpandedHistoryRecordId: (recordId: string) => void;
   startExam: (templateId?: string, options?: ExamStartOptions) => void;
@@ -169,6 +178,16 @@ export function isExamSessionPhase(value: unknown): value is ExamSessionPhase {
   );
 }
 
+export function isHistoryViewTab(value: unknown): value is HistoryViewTab {
+  return value === 'list' || value === 'chart';
+}
+
+export function isOfficialTrendCategory(
+  value: unknown,
+): value is OfficialTrendCategory {
+  return value === 'kanken-1' || value === 'kanken-pre-1';
+}
+
 export function extractPersistedSession(
   persistedState: unknown,
 ): {
@@ -180,6 +199,8 @@ export function extractPersistedSession(
   timerDurationSeconds: number | null;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
+  historyTab: HistoryViewTab;
+  historyTrendCategory: OfficialTrendCategory;
   expandedHistoryRecordIds: string[];
   historiesByQuestion: Record<string, CanvasHistoryState>;
   gradesByQuestion: Record<string, GradeResult>;
@@ -197,6 +218,8 @@ export function extractPersistedSession(
       timerDurationSeconds: null,
       currentQuestionId: defaultQuestionId,
       lastCompletedResultId: null,
+      historyTab: 'list',
+      historyTrendCategory: 'kanken-1',
       expandedHistoryRecordIds: [],
       historiesByQuestion: {},
       gradesByQuestion: {},
@@ -305,6 +328,15 @@ export function extractPersistedSession(
         )
       : [];
 
+  const historyTab: HistoryViewTab =
+    phase === 'history' && isHistoryViewTab(record.historyTab)
+      ? record.historyTab
+      : 'list';
+  const historyTrendCategory: OfficialTrendCategory =
+    phase === 'history' && isOfficialTrendCategory(record.historyTrendCategory)
+      ? record.historyTrendCategory
+      : 'kanken-1';
+
   return {
     phase,
     templateId: template.id,
@@ -314,6 +346,8 @@ export function extractPersistedSession(
     timerDurationSeconds,
     currentQuestionId,
     lastCompletedResultId,
+    historyTab,
+    historyTrendCategory,
     expandedHistoryRecordIds,
     historiesByQuestion,
     gradesByQuestion,
@@ -370,6 +404,8 @@ export const useExamSessionStore = create<ExamSessionState>()(
       timerDurationSeconds: null,
       currentQuestionId: DEFAULT_FIRST_QUESTION_ID,
       lastCompletedResultId: null,
+      historyTab: 'list',
+      historyTrendCategory: 'kanken-1',
       expandedHistoryRecordIds: [],
       historiesByQuestion: {},
       gradesByQuestion: {},
@@ -380,13 +416,20 @@ export const useExamSessionStore = create<ExamSessionState>()(
       openHistory: () =>
         set({
           phase: 'history',
+          historyTab: 'list',
+          historyTrendCategory: 'kanken-1',
           expandedHistoryRecordIds: [],
         }),
       closeHistory: () =>
         set({
           phase: 'idle',
+          historyTab: 'list',
+          historyTrendCategory: 'kanken-1',
           expandedHistoryRecordIds: [],
         }),
+      setHistoryTab: (tab) => set({ historyTab: tab }),
+      setHistoryTrendCategory: (category) =>
+        set({ historyTrendCategory: category }),
       toggleHistoryRecordExpanded: (recordId) =>
         set((state) => {
           const exists = state.expandedHistoryRecordIds.includes(recordId);
@@ -435,6 +478,8 @@ export const useExamSessionStore = create<ExamSessionState>()(
             timerDurationSeconds,
             currentQuestionId: getFirstQuestionId(template),
             lastCompletedResultId: null,
+            historyTab: 'list',
+            historyTrendCategory: 'kanken-1',
             expandedHistoryRecordIds: [],
             historiesByQuestion: {},
             gradesByQuestion: {},
@@ -514,6 +559,8 @@ export const useExamSessionStore = create<ExamSessionState>()(
           timerDurationSeconds: null,
           currentQuestionId: getFirstQuestionId(template),
           lastCompletedResultId: null,
+          historyTab: 'list',
+          historyTrendCategory: 'kanken-1',
           expandedHistoryRecordIds: [],
           historiesByQuestion: {},
           gradesByQuestion: {},
@@ -546,6 +593,12 @@ export const useExamSessionStore = create<ExamSessionState>()(
           : {}),
         currentQuestionId: state.currentQuestionId,
         lastCompletedResultId: state.lastCompletedResultId,
+        ...(state.phase === 'history'
+          ? {
+              historyTab: state.historyTab,
+              historyTrendCategory: state.historyTrendCategory,
+            }
+          : {}),
         ...(state.phase === 'history' &&
         state.expandedHistoryRecordIds.length > 0
           ? { expandedHistoryRecordIds: state.expandedHistoryRecordIds }
