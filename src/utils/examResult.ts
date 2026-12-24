@@ -29,6 +29,10 @@ export function buildExamResultRecord(
   const examFormat = isExamFormat(metadata?.examFormat)
     ? metadata.examFormat
     : undefined;
+  const attemptNumber =
+    sanitizedExamName && isPositiveInteger(metadata?.attemptNumber)
+      ? metadata.attemptNumber
+      : undefined;
 
   const sanitizedGrades: Record<string, GradeResult> = {};
   let correctCount = 0;
@@ -57,6 +61,7 @@ export function buildExamResultRecord(
     templateName: template.name,
     ...(examFormat ? { examFormat } : {}),
     ...(sanitizedExamName ? { examName: sanitizedExamName } : {}),
+    ...(attemptNumber !== undefined ? { attemptNumber } : {}),
     completedAt,
     totalEarned: summary.total.earned,
     totalMax: summary.total.max,
@@ -111,6 +116,66 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNonNegativeNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1;
+}
+
+export function calculateNextAttemptNumber(
+  existingRecords: readonly ExamResultRecord[],
+  templateId: string,
+  examName: string | undefined,
+): number | undefined {
+  const normalizedName = sanitizeExamName(examName);
+  if (!normalizedName) {
+    return undefined;
+  }
+
+  let maxAttempt = 0;
+  let matchCount = 0;
+  for (const existing of existingRecords) {
+    if (
+      existing.templateId === templateId &&
+      sanitizeExamName(existing.examName) === normalizedName
+    ) {
+      matchCount += 1;
+      if (
+        isPositiveInteger(existing.attemptNumber) &&
+        existing.attemptNumber > maxAttempt
+      ) {
+        maxAttempt = existing.attemptNumber;
+      }
+    }
+  }
+
+  return Math.max(maxAttempt, matchCount) + 1;
+}
+
+export function resolveAttemptNumbers(
+  records: readonly ExamResultRecord[],
+): Readonly<Record<string, number>> {
+  const resolved: Record<string, number> = {};
+  const chronological = [...records].sort((a, b) =>
+    a.completedAt.localeCompare(b.completedAt),
+  );
+  const countsByKey = new Map<string, number>();
+
+  for (const record of chronological) {
+    const normalizedName = sanitizeExamName(record.examName);
+    if (!normalizedName) {
+      continue;
+    }
+    const key = `${record.templateId}::${normalizedName}`;
+    const nextSequential = (countsByKey.get(key) ?? 0) + 1;
+    const attempt = isPositiveInteger(record.attemptNumber)
+      ? record.attemptNumber
+      : nextSequential;
+    resolved[record.id] = attempt;
+    countsByKey.set(key, Math.max(nextSequential, attempt));
+  }
+
+  return resolved;
 }
 
 function parseSubSectionScore(value: unknown): SubSectionScore | null {
@@ -182,6 +247,8 @@ export function normalizeExamResultRecord(
     typeof value.templateName !== 'string' ||
     (value.examFormat !== undefined && !isExamFormat(value.examFormat)) ||
     (value.examName !== undefined && typeof value.examName !== 'string') ||
+    (value.attemptNumber !== undefined &&
+      !isPositiveInteger(value.attemptNumber)) ||
     typeof value.completedAt !== 'string' ||
     !isNonNegativeNumber(value.totalEarned) ||
     !isNonNegativeNumber(value.totalMax) ||
@@ -214,6 +281,10 @@ export function normalizeExamResultRecord(
   }
 
   const sanitizedExamName = sanitizeExamName(value.examName);
+  const attemptNumber =
+    sanitizedExamName && isPositiveInteger(value.attemptNumber)
+      ? value.attemptNumber
+      : undefined;
 
   return {
     version: EXAM_RESULT_SCHEMA_VERSION,
@@ -222,6 +293,7 @@ export function normalizeExamResultRecord(
     templateName: value.templateName,
     ...(isExamFormat(value.examFormat) ? { examFormat: value.examFormat } : {}),
     ...(sanitizedExamName ? { examName: sanitizedExamName } : {}),
+    ...(attemptNumber !== undefined ? { attemptNumber } : {}),
     completedAt: value.completedAt,
     totalEarned: value.totalEarned,
     totalMax: value.totalMax,

@@ -332,4 +332,33 @@ describe('useExamSessionStore', () => {
       's-for-sheet',
     );
   });
+
+  it('記録閲覧画面の状態と展開中の記録IDがlocalStorageへ永続化・復元される', () => {
+    const store = useExamSessionStore.getState();
+
+    store.openHistory();
+    store.toggleHistoryRecordExpanded('rec-1');
+    expect(useExamSessionStore.getState().phase).toBe('history');
+    expect(useExamSessionStore.getState().expandedHistoryRecordIds).toEqual([
+      'rec-1',
+    ]);
+
+    const saved = window.localStorage.getItem(ACTIVE_EXAM_STORAGE_KEY);
+    expect(saved).toContain('"phase":"history"');
+    expect(saved).toContain('"expandedHistoryRecordIds":["rec-1"]');
+
+    const restored = extractPersistedSession({
+      phase: 'history',
+      templateId: KANKEN_LEVEL_1_TEMPLATE_ID,
+      currentQuestionId: 'sec-1-main-q1',
+      expandedHistoryRecordIds: ['rec-1', 'rec-1', '', 123],
+      strokesByQuestion: {},
+    });
+    expect(restored.phase).toBe('history');
+    expect(restored.expandedHistoryRecordIds).toEqual(['rec-1']);
+
+    store.closeHistory();
+    expect(useExamSessionStore.getState().phase).toBe('idle');
+    expect(useExamSessionStore.getState().expandedHistoryRecordIds).toEqual([]);
+  });
 });

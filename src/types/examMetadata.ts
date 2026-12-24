@@ -14,6 +14,7 @@ export interface OfficialFiscalYearOption {
 export interface ExamMetadata {
   examFormat?: ExamFormat;
   examName?: string;
+  attemptNumber?: number;
 }
 
 export interface ExamStartOptions extends ExamMetadata {

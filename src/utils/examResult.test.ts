@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { KANKEN_LEVEL_1_TEMPLATE } from '@/repositories/builtInTemplates';
+import {
+  KANKEN_LEVEL_1_TEMPLATE,
+  KANKEN_PRE_1_TEMPLATE,
+} from '@/repositories/builtInTemplates';
 import {
   buildExamResultRecord,
+  calculateNextAttemptNumber,
   calculateScorePercentage,
   countUngradedQuestions,
   evaluatePassStatus,
   normalizeExamResultRecord,
+  resolveAttemptNumbers,
 } from './examResult';
 
 describe('examResult utilities', () => {
@@ -76,9 +81,69 @@ describe('examResult utilities', () => {
 
     expect(normalizeExamResultRecord(valid)).toEqual(valid);
     expect(
+      normalizeExamResultRecord({ ...valid, attemptNumber: 0 }),
+    ).toBeNull();
+    expect(
       normalizeExamResultRecord({ ...valid, examFormat: 'invalid-format' }),
     ).toBeNull();
     expect(normalizeExamResultRecord({ version: 99, id: 'bad' })).toBeNull();
     expect(normalizeExamResultRecord(null)).toBeNull();
+  });
+
+  it('同じテンプレート・同じ試験名の実施回数を算出・解決できる', () => {
+    const first = buildExamResultRecord(
+      KANKEN_LEVEL_1_TEMPLATE,
+      {},
+      '2026-12-10T10:00:00.000Z',
+      'r-1',
+      { examFormat: 'official', examName: 'R5-3本試験', attemptNumber: 1 },
+    );
+    const second = buildExamResultRecord(
+      KANKEN_LEVEL_1_TEMPLATE,
+      {},
+      '2026-12-11T10:00:00.000Z',
+      'r-2',
+      { examFormat: 'official', examName: 'R5-3本試験', attemptNumber: 2 },
+    );
+    const pre1First = buildExamResultRecord(
+      KANKEN_PRE_1_TEMPLATE,
+      {},
+      '2026-12-12T10:00:00.000Z',
+      'r-pre1',
+      { examFormat: 'official', examName: 'R5-3本試験' },
+    );
+    const unnamed = buildExamResultRecord(
+      KANKEN_LEVEL_1_TEMPLATE,
+      {},
+      '2026-12-13T10:00:00.000Z',
+      'r-unnamed',
+    );
+
+    expect(
+      calculateNextAttemptNumber([], KANKEN_LEVEL_1_TEMPLATE.id, 'R5-3本試験'),
+    ).toBe(1);
+    expect(
+      calculateNextAttemptNumber(
+        [second, first, pre1First],
+        KANKEN_LEVEL_1_TEMPLATE.id,
+        'R5-3本試験',
+      ),
+    ).toBe(3);
+    expect(
+      calculateNextAttemptNumber(
+        [second, first, pre1First],
+        KANKEN_PRE_1_TEMPLATE.id,
+        'R5-3本試験',
+      ),
+    ).toBe(2);
+    expect(
+      calculateNextAttemptNumber([first], KANKEN_LEVEL_1_TEMPLATE.id, ''),
+    ).toBeUndefined();
+
+    expect(resolveAttemptNumbers([second, pre1First, first, unnamed])).toEqual({
+      'r-1': 1,
+      'r-2': 2,
+      'r-pre1': 1,
+    });
   });
 });

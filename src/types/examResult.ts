@@ -11,6 +11,7 @@ export interface ExamResultRecord {
   templateName: string;
   examFormat?: ExamFormat;
   examName?: string;
+  attemptNumber?: number;
   completedAt: string;
   totalEarned: number;
   totalMax: number;

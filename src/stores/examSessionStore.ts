@@ -43,7 +43,12 @@ export const EMPTY_CANVAS_HISTORY: CanvasHistoryState = Object.freeze({
   redoStack: [],
 });
 
-export type ExamSessionPhase = 'idle' | 'exam' | 'grading' | 'result';
+export type ExamSessionPhase =
+  | 'idle'
+  | 'history'
+  | 'exam'
+  | 'grading'
+  | 'result';
 
 interface PersistedExamSession {
   phase: ExamSessionPhase;
@@ -54,6 +59,7 @@ interface PersistedExamSession {
   timerDurationSeconds?: number | null;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
+  expandedHistoryRecordIds?: string[];
   strokesByQuestion: Record<string, Stroke[]>;
   gradesByQuestion: Record<string, GradeResult>;
 }
@@ -67,12 +73,17 @@ interface ExamSessionState {
   timerDurationSeconds: number | null;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
+  expandedHistoryRecordIds: string[];
   historiesByQuestion: Record<string, CanvasHistoryState>;
   gradesByQuestion: Record<string, GradeResult>;
   activeTool: DrawingTool;
   penWidth: StrokeWidthPreset;
   eraserWidth: StrokeWidthPreset;
   storageError: string | null;
+  openHistory: () => void;
+  closeHistory: () => void;
+  toggleHistoryRecordExpanded: (recordId: string) => void;
+  removeExpandedHistoryRecordId: (recordId: string) => void;
   startExam: (templateId?: string, options?: ExamStartOptions) => void;
   startGrading: () => void;
   completeGrading: (resultId: string) => void;
@@ -151,6 +162,7 @@ export function extractPersistedStrokes(rawStrokes: unknown): Stroke[] {
 export function isExamSessionPhase(value: unknown): value is ExamSessionPhase {
   return (
     value === 'idle' ||
+    value === 'history' ||
     value === 'exam' ||
     value === 'grading' ||
     value === 'result'
@@ -168,6 +180,7 @@ export function extractPersistedSession(
   timerDurationSeconds: number | null;
   currentQuestionId: string;
   lastCompletedResultId: string | null;
+  expandedHistoryRecordIds: string[];
   historiesByQuestion: Record<string, CanvasHistoryState>;
   gradesByQuestion: Record<string, GradeResult>;
 } {
@@ -184,6 +197,7 @@ export function extractPersistedSession(
       timerDurationSeconds: null,
       currentQuestionId: defaultQuestionId,
       lastCompletedResultId: null,
+      expandedHistoryRecordIds: [],
       historiesByQuestion: {},
       gradesByQuestion: {},
     };
@@ -279,6 +293,18 @@ export function extractPersistedSession(
         : (template.timeLimitSeconds ?? null)
       : null;
 
+  const expandedHistoryRecordIds =
+    phase === 'history' && Array.isArray(record.expandedHistoryRecordIds)
+      ? Array.from(
+          new Set(
+            record.expandedHistoryRecordIds.filter(
+              (item): item is string =>
+                typeof item === 'string' && item.trim().length > 0,
+            ),
+          ),
+        )
+      : [];
+
   return {
     phase,
     templateId: template.id,
@@ -288,6 +314,7 @@ export function extractPersistedSession(
     timerDurationSeconds,
     currentQuestionId,
     lastCompletedResultId,
+    expandedHistoryRecordIds,
     historiesByQuestion,
     gradesByQuestion,
   };
@@ -343,12 +370,42 @@ export const useExamSessionStore = create<ExamSessionState>()(
       timerDurationSeconds: null,
       currentQuestionId: DEFAULT_FIRST_QUESTION_ID,
       lastCompletedResultId: null,
+      expandedHistoryRecordIds: [],
       historiesByQuestion: {},
       gradesByQuestion: {},
       activeTool: 'pen',
       penWidth: 'medium',
       eraserWidth: 'medium',
       storageError: null,
+      openHistory: () =>
+        set({
+          phase: 'history',
+          expandedHistoryRecordIds: [],
+        }),
+      closeHistory: () =>
+        set({
+          phase: 'idle',
+          expandedHistoryRecordIds: [],
+        }),
+      toggleHistoryRecordExpanded: (recordId) =>
+        set((state) => {
+          const exists = state.expandedHistoryRecordIds.includes(recordId);
+          return {
+            expandedHistoryRecordIds: exists
+              ? state.expandedHistoryRecordIds.filter((id) => id !== recordId)
+              : [...state.expandedHistoryRecordIds, recordId],
+          };
+        }),
+      removeExpandedHistoryRecordId: (recordId) =>
+        set((state) => ({
+          expandedHistoryRecordIds: state.expandedHistoryRecordIds.filter(
+            (id) => id !== recordId,
+          ),
+          lastCompletedResultId:
+            state.lastCompletedResultId === recordId
+              ? null
+              : state.lastCompletedResultId,
+        })),
       startExam: (templateId, options) =>
         set((state) => {
           const template = resolveActiveTemplate(templateId ?? state.templateId);
@@ -378,6 +435,7 @@ export const useExamSessionStore = create<ExamSessionState>()(
             timerDurationSeconds,
             currentQuestionId: getFirstQuestionId(template),
             lastCompletedResultId: null,
+            expandedHistoryRecordIds: [],
             historiesByQuestion: {},
             gradesByQuestion: {},
           };
@@ -456,6 +514,7 @@ export const useExamSessionStore = create<ExamSessionState>()(
           timerDurationSeconds: null,
           currentQuestionId: getFirstQuestionId(template),
           lastCompletedResultId: null,
+          expandedHistoryRecordIds: [],
           historiesByQuestion: {},
           gradesByQuestion: {},
           activeTool: 'pen',
@@ -487,6 +546,10 @@ export const useExamSessionStore = create<ExamSessionState>()(
           : {}),
         currentQuestionId: state.currentQuestionId,
         lastCompletedResultId: state.lastCompletedResultId,
+        ...(state.phase === 'history' &&
+        state.expandedHistoryRecordIds.length > 0
+          ? { expandedHistoryRecordIds: state.expandedHistoryRecordIds }
+          : {}),
         strokesByQuestion: serializeStrokesByQuestion(state.historiesByQuestion),
         gradesByQuestion: state.gradesByQuestion,
       }),

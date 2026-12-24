@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ExamScreen } from '@/components/ExamScreen';
 import { ExamSetupDialog } from '@/components/ExamSetupDialog';
+import { HistoryScreen } from '@/components/HistoryScreen';
 import { ResultScreen } from '@/components/ResultScreen';
 import { TimeUpDialog } from '@/components/TimeUpDialog';
 import { TopScreen } from '@/components/TopScreen';
@@ -48,12 +49,25 @@ export default function App() {
   const lastCompletedResultId = useExamSessionStore(
     (state) => state.lastCompletedResultId,
   );
+  const expandedHistoryRecordIds = useExamSessionStore(
+    (state) => state.expandedHistoryRecordIds,
+  );
+  const openHistory = useExamSessionStore((state) => state.openHistory);
+  const closeHistory = useExamSessionStore((state) => state.closeHistory);
+  const toggleHistoryRecordExpanded = useExamSessionStore(
+    (state) => state.toggleHistoryRecordExpanded,
+  );
+  const removeExpandedHistoryRecordId = useExamSessionStore(
+    (state) => state.removeExpandedHistoryRecordId,
+  );
   const startExam = useExamSessionStore((state) => state.startExam);
   const startGrading = useExamSessionStore((state) => state.startGrading);
   const completeGrading = useExamSessionStore((state) => state.completeGrading);
   const resetSession = useExamSessionStore((state) => state.resetSession);
 
+  const historyRecords = useExamHistoryStore((state) => state.records);
   const addHistoryRecord = useExamHistoryStore((state) => state.addRecord);
+  const deleteHistoryRecord = useExamHistoryStore((state) => state.deleteRecord);
   const historyStorageError = useExamHistoryStore(
     (state) => state.storageError,
   );
@@ -72,6 +86,7 @@ export default function App() {
 
   const isCompactLayout = phase === 'exam' || phase === 'grading';
   const showResultScreen = phase === 'result' && latestResultRecord !== undefined;
+  const showHistoryScreen = phase === 'history';
 
   const strokesByQuestionForSheet = useMemo(() => {
     if (!showResultScreen) {
@@ -198,7 +213,7 @@ export default function App() {
           'flex-1 min-h-0 flex',
           isCompactLayout
             ? 'flex-col'
-            : showResultScreen
+            : showResultScreen || showHistoryScreen
               ? 'flex-col bg-neutral-100'
               : 'items-center justify-center p-6',
         )}
@@ -212,8 +227,22 @@ export default function App() {
           />
         ) : phase === 'exam' || phase === 'grading' ? (
           <ExamScreen mode={phase === 'grading' ? 'grading' : 'solving'} />
+        ) : showHistoryScreen ? (
+          <HistoryScreen
+            records={historyRecords}
+            expandedRecordIds={expandedHistoryRecordIds}
+            onToggleExpand={toggleHistoryRecordExpanded}
+            onDeleteRecord={(recordId) => {
+              deleteHistoryRecord(recordId);
+              removeExpandedHistoryRecordId(recordId);
+            }}
+            onReturnTop={closeHistory}
+          />
         ) : (
-          <TopScreen onStartExam={() => setActiveDialog('setup-exam')} />
+          <TopScreen
+            onStartExam={() => setActiveDialog('setup-exam')}
+            onViewHistory={openHistory}
+          />
         )}
       </main>
 

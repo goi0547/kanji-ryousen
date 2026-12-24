@@ -32,11 +32,12 @@ describe('App', () => {
     vi.restoreAllMocks();
   });
 
-  it('トップ画面にツール名・免責表記・「試験を解く」ボタンを表示する', () => {
+  it('トップ画面にツール名・免責表記・「試験を解く」「記録を見る」ボタンを表示する', () => {
     render(<App />);
 
     expect(screen.getByRole('heading', { name: '漢字撩戦' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '試験を解く' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '記録を見る' })).toBeInTheDocument();
     expect(screen.getByText(/非公式の学習補助ツールです/)).toBeInTheDocument();
   });
 
@@ -360,5 +361,137 @@ describe('App', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('同じ試験名で2回記録したあと「記録を見る」から回数（1回目・2回目）と内訳を閲覧できる', () => {
+    render(<App />);
+
+    // 1回目: 一級 R5-3本試験（（一）1 正解 → 1/200点）
+    fireEvent.click(screen.getByRole('button', { name: '試験を解く' }));
+    fireEvent.change(screen.getByLabelText('年度'), { target: { value: 'R5' } });
+    fireEvent.change(screen.getByLabelText('回'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
+    fireEvent.click(screen.getByRole('button', { name: '採点する' }));
+    fireEvent.click(screen.getByRole('button', { name: 'はい' }));
+    fireEvent.click(screen.getByRole('button', { name: '正解（○）' }));
+    fireEvent.click(screen.getByRole('button', { name: '採点を確定' }));
+    fireEvent.click(screen.getByRole('button', { name: 'はい' }));
+    expect(screen.getByRole('region', { name: '合計得点' })).toHaveTextContent(
+      '1回目',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'トップへ戻る' }));
+    fireEvent.click(screen.getByRole('button', { name: 'はい' }));
+
+    // 2回目: 同じ 一級 R5-3本試験
+    fireEvent.click(screen.getByRole('button', { name: '試験を解く' }));
+    fireEvent.change(screen.getByLabelText('年度'), { target: { value: 'R5' } });
+    fireEvent.change(screen.getByLabelText('回'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: '試験を開始' }));
+    fireEvent.click(screen.getByRole('button', { name: '採点する' }));
+    fireEvent.click(screen.getByRole('button', { name: 'はい' }));
+    fireEvent.click(screen.getByRole('button', { name: '不正解（×）' }));
+    fireEvent.click(screen.getByRole('button', { name: '採点を確定' }));
+    fireEvent.click(screen.getByRole('button', { name: 'はい' }));
+    expect(screen.getByRole('region', { name: '合計得点' })).toHaveTextContent(
+      '2回目',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'トップへ戻る' }));
+    fireEvent.click(screen.getByRole('button', { name: 'はい' }));
+
+    // 「記録を見る」から2件の記録を閲覧
+    fireEvent.click(screen.getByRole('button', { name: '記録を見る' }));
+    expect(screen.getByRole('heading', { name: '過去の記録' })).toBeInTheDocument();
+    expect(screen.getByText('全 2件')).toBeInTheDocument();
+    expect(screen.getByText('2回目')).toBeInTheDocument();
+    expect(screen.getByText('1回目')).toBeInTheDocument();
+
+    // 内訳を展開して正誤チップを確認
+    const toggleButtons = screen.getAllByRole('button', {
+      name: '大問ごとの正誤内訳を表示',
+    });
+    expect(toggleButtons).toHaveLength(2);
+    fireEvent.click(toggleButtons[0]!);
+    expect(
+      document.querySelector('[data-question-id="sec-1-main-q1"]'),
+    ).toHaveTextContent('1×');
+
+    // 1件目の記録（2回目）を削除確認ダイアログ経由で削除できる
+    const deleteButtons = screen.getAllByRole('button', { name: '削除' });
+    expect(deleteButtons).toHaveLength(2);
+    fireEvent.click(deleteButtons[0]!);
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'この試験の記録を削除しますか？',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'いいえ' }));
+    expect(screen.getByText('全 2件')).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: '削除' })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'はい' }));
+    expect(screen.getByText('全 1件')).toBeInTheDocument();
+    expect(screen.queryByText('2回目')).not.toBeInTheDocument();
+    expect(screen.getByText('1回目')).toBeInTheDocument();
+
+    // トップへ戻れる
+    fireEvent.click(screen.getByRole('button', { name: 'トップへ戻る' }));
+    expect(screen.getByRole('button', { name: '試験を解く' })).toBeInTheDocument();
+  });
+
+  it('再読み込み時に直前が「記録を見る」画面だった場合はトップ画面を経由せず記録画面と展開状態を直接復元する', async () => {
+    const savedRecord = {
+      version: 1,
+      id: 'rec-reload-1',
+      templateId: 'preset-kanken-1',
+      templateName: '一級',
+      examFormat: 'official' as const,
+      examName: 'R5-3本試験',
+      attemptNumber: 1,
+      completedAt: '2026-12-24T08:00:00.000Z',
+      totalEarned: 1,
+      totalMax: 200,
+      passingScore: 160,
+      totalQuestions: 130,
+      correctCount: 1,
+      incorrectCount: 0,
+      ungradedCount: 129,
+      majorSections: [
+        {
+          majorSectionId: 'sec-1',
+          label: '（一）',
+          earned: 1,
+          max: 30,
+          subSections: [
+            { subSectionId: 'sec-1-main', earned: 1, max: 30 },
+          ],
+        },
+      ],
+      gradesByQuestion: { 'sec-1-main-q1': 'correct' as const },
+    };
+    useExamHistoryStore.setState({ records: [savedRecord], storageError: null });
+
+    window.localStorage.setItem(
+      ACTIVE_EXAM_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          phase: 'history',
+          templateId: 'preset-kanken-1',
+          currentQuestionId: 'sec-1-main-q1',
+          expandedHistoryRecordIds: ['rec-reload-1'],
+          strokesByQuestion: {},
+        },
+        version: 2,
+      }),
+    );
+
+    await useExamSessionStore.persist.rehydrate();
+    render(<App />);
+
+    expect(
+      screen.queryByRole('button', { name: '試験を解く' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '過去の記録' })).toBeInTheDocument();
+    expect(screen.getByText('R5-3本試験')).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-question-id="sec-1-main-q1"]'),
+    ).toHaveTextContent('1○');
   });
 });

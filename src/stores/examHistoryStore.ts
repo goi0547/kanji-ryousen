@@ -4,7 +4,10 @@ import {
   EXAM_RESULT_SCHEMA_VERSION,
   type ExamResultRecord,
 } from '@/types/examResult';
-import { normalizeExamResultRecord } from '@/utils/examResult';
+import {
+  calculateNextAttemptNumber,
+  normalizeExamResultRecord,
+} from '@/utils/examResult';
 import { createSafeLocalStorage } from '@/utils/safeStorage';
 
 export const EXAM_HISTORY_STORAGE_KEY = 'kanji-ryousen-exam-history';
@@ -17,6 +20,7 @@ interface ExamHistoryState {
   records: ExamResultRecord[];
   storageError: string | null;
   addRecord: (record: ExamResultRecord) => void;
+  deleteRecord: (id: string) => void;
   getRecordById: (id: string) => ExamResultRecord | undefined;
   clearStorageError: () => void;
 }
@@ -59,8 +63,26 @@ export const useExamHistoryStore = create<ExamHistoryState>()(
       records: [],
       storageError: null,
       addRecord: (record) =>
+        set((state) => {
+          const existingOthers = state.records.filter((r) => r.id !== record.id);
+          const attemptNumber =
+            record.attemptNumber ??
+            calculateNextAttemptNumber(
+              existingOthers,
+              record.templateId,
+              record.examName,
+            );
+          const recordWithAttempt: ExamResultRecord =
+            attemptNumber !== undefined
+              ? { ...record, attemptNumber }
+              : record;
+          return {
+            records: [recordWithAttempt, ...existingOthers],
+          };
+        }),
+      deleteRecord: (id) =>
         set((state) => ({
-          records: [record, ...state.records.filter((r) => r.id !== record.id)],
+          records: state.records.filter((record) => record.id !== id),
         })),
       getRecordById: (id) => get().records.find((record) => record.id === id),
       clearStorageError: () => set({ storageError: null }),
