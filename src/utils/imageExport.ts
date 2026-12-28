@@ -35,6 +35,7 @@ export async function sharePngBlob(
   blob: Blob,
   fileName: string,
   title: string,
+  text?: string,
 ): Promise<'shared' | 'cancelled' | 'unsupported'> {
   if (!canSharePngFile(blob, fileName)) {
     return 'unsupported';
@@ -45,6 +46,7 @@ export async function sharePngBlob(
   try {
     await navigator.share({
       title,
+      ...(text ? { text } : {}),
       files: [file],
     });
     return 'shared';
@@ -53,6 +55,44 @@ export async function sharePngBlob(
       return 'cancelled';
     }
     throw error;
+  }
+}
+
+export function canCopyPngToClipboard(): boolean {
+  return (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.clipboard?.write === 'function' &&
+    typeof ClipboardItem !== 'undefined'
+  );
+}
+
+export async function copyPngBlobToClipboard(blob: Blob): Promise<boolean> {
+  if (!canCopyPngToClipboard()) {
+    return false;
+  }
+
+  try {
+    const item = new ClipboardItem({ 'image/png': blob });
+    await navigator.clipboard.write([item]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (
+    typeof navigator === 'undefined' ||
+    typeof navigator.clipboard?.writeText !== 'function'
+  ) {
+    return false;
+  }
+
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
   }
 }
 

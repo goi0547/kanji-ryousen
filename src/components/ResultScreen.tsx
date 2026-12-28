@@ -146,6 +146,7 @@ export function ResultScreen({
       </section>
 
       <ResultSheetPanel
+        key={record.id}
         template={resolvedTemplate}
         record={record}
         strokesByQuestion={strokesByQuestion}

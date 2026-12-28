@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   canSharePngFile,
+  copyPngBlobToClipboard,
+  copyTextToClipboard,
   downloadPngBlob,
   printPngBlob,
   sharePngBlob,
@@ -61,10 +63,16 @@ describe('imageExport utilities', () => {
     try {
       const blob = new Blob(['png-bytes'], { type: 'image/png' });
       expect(canSharePngFile(blob, 'sheet.png')).toBe(true);
-      await expect(sharePngBlob(blob, 'sheet.png', '漢字撩戦')).resolves.toBe(
-        'shared',
-      );
+      await expect(
+        sharePngBlob(blob, 'sheet.png', '漢字撩戦', '共有テキスト'),
+      ).resolves.toBe('shared');
       expect(shareMock).toHaveBeenCalledTimes(1);
+      expect(shareMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: '漢字撩戦',
+          text: '共有テキスト',
+        }),
+      );
 
       shareMock.mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'));
       await expect(sharePngBlob(blob, 'sheet.png', '漢字撩戦')).resolves.toBe(
@@ -112,5 +120,47 @@ describe('imageExport utilities', () => {
     expect(document.body).not.toHaveClass('printing-sheet');
     expect(document.querySelector('.print-sheet-root')).toBeNull();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:print-sheet');
+  });
+
+  it('copyTextToClipboardとcopyPngBlobToClipboardは対応環境でtrue、非対応環境でfalseを返す', async () => {
+    const blob = new Blob(['png-bytes'], { type: 'image/png' });
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    const writeMock = vi.fn().mockResolvedValue(undefined);
+
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock, write: writeMock },
+      configurable: true,
+    });
+    const originalClipboardItem = globalThis.ClipboardItem;
+    class MockClipboardItem {
+      readonly data: Record<string, Blob>;
+      constructor(data: Record<string, Blob>) {
+        this.data = data;
+      }
+    }
+    Object.defineProperty(globalThis, 'ClipboardItem', {
+      value: MockClipboardItem,
+      configurable: true,
+    });
+
+    try {
+      await expect(copyTextToClipboard('テスト投稿文')).resolves.toBe(true);
+      expect(writeTextMock).toHaveBeenCalledWith('テスト投稿文');
+
+      await expect(copyPngBlobToClipboard(blob)).resolves.toBe(true);
+      expect(writeMock).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: undefined,
+        configurable: true,
+      });
+      Object.defineProperty(globalThis, 'ClipboardItem', {
+        value: originalClipboardItem,
+        configurable: true,
+      });
+    }
+
+    await expect(copyTextToClipboard('テスト')).resolves.toBe(false);
+    await expect(copyPngBlobToClipboard(blob)).resolves.toBe(false);
   });
 });
