@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#ffffff" />
+  <rect x="38" y="38" width="436" height="436" fill="none" stroke="#171717" stroke-width="18" />
+  <rect x="60" y="60" width="392" height="392" fill="none" stroke="#d4d4d4" stroke-width="3" />
+  <text
+    x="256"
+    y="272"
+    text-anchor="middle"
+    dominant-baseline="central"
+    fill="#171717"
+    font-size="290"
+    font-weight="600"
+    font-family="'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', 'BIZ UDPMincho', serif"
+  >撩</text>
+  <rect x="394" y="394" width="42" height="42" fill="#c81e1e" />
+</svg>
