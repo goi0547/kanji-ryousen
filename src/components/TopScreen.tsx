@@ -7,7 +7,7 @@ export function TopScreen({ onStartExam, onViewHistory }: TopScreenProps) {
   return (
     <div className="flex flex-col items-center justify-center gap-8 text-center">
       <p className="text-muted-foreground">
-        漢検の過去問・模擬試験の手書き解答および自己採点を補助するWebツールです。
+        漢字の検定問題の過去問・模擬試験の手書き解答および自己採点を補助するWebツールです。
       </p>
       <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
         <button
